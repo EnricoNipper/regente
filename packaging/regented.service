@@ -1,0 +1,11 @@
+[Unit]
+Description=Regente: daemon dos terminais
+After=graphical-session.target
+
+[Service]
+ExecStart=@BIN@/regented
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

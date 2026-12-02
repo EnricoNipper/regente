@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Regente
+Comment=Seus agentes de código em canvas, mosaico ou colmeia
+Exec=@BIN@/regente-app
+Icon=regente
+Terminal=false
+Categories=Development;TerminalEmulator;
+StartupWMClass=regente-app
