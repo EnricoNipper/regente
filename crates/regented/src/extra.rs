@@ -585,6 +585,38 @@ fn run_flow(ctx: &Ctx, p: &Value) -> Result<Value, String> {
 
 // ---------- arquivos de configuração (skills, subagentes, fluxos) ----------
 
+/// Templates de artefato que vêm com o Regente (pasta `templates/` do repositório).
+const EXAMPLE_TEMPLATES: &[(&str, &str)] = &[
+    ("analise.md", include_str!("../../../templates/analise.md")),
+    ("analise.html", include_str!("../../../templates/analise.html")),
+    ("evidencia.md", include_str!("../../../templates/evidencia.md")),
+    ("evidencia.html", include_str!("../../../templates/evidencia.html")),
+    ("mapa.md", include_str!("../../../templates/mapa.md")),
+    ("mapa.html", include_str!("../../../templates/mapa.html")),
+    ("plano.md", include_str!("../../../templates/plano.md")),
+    ("plano.html", include_str!("../../../templates/plano.html")),
+    ("runbook.md", include_str!("../../../templates/runbook.md")),
+    ("runbook.html", include_str!("../../../templates/runbook.html")),
+    ("tracker.md", include_str!("../../../templates/tracker.md")),
+    ("tracker.html", include_str!("../../../templates/tracker.html")),
+];
+
+/// Na primeira vez, põe os templates de exemplo na pasta (sem sobrescrever nada).
+fn ensure_templates(dir: &Path) {
+    let marker = dir.join(".exemplos-instalados");
+    if marker.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(dir);
+    for (name, body) in EXAMPLE_TEMPLATES {
+        let path = dir.join(name);
+        if !path.exists() {
+            let _ = std::fs::write(&path, body);
+        }
+    }
+    let _ = std::fs::write(&marker, "");
+}
+
 /// Pastas que a tela de configuração pode ler e gravar.
 fn roots(d: &Daemon) -> Vec<(String, String, PathBuf)> {
     let home = paths::home_dir();
@@ -736,12 +768,15 @@ pub fn cfg(ctx: &Ctx, p: &Value) -> Result<Value, String> {
             let kind = req(p, "kind")?;
             let mut items = Vec::new();
             for (k, scope, root) in roots(&d) {
+                if k == "templates" && kind == "templates" {
+                    ensure_templates(&root);
+                }
                 if k != kind || !root.is_dir() {
                     continue;
                 }
                 // a pasta de templates é do Regente: cria na primeira vez
                 if k == "templates" {
-                    let _ = std::fs::create_dir_all(&root);
+                    ensure_templates(&root);
                 }
                 let Ok(rd) = std::fs::read_dir(&root) else { continue };
                 // pasta do projeto (quando a raiz é <projeto>/.claude/skills etc.)

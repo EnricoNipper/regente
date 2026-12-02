@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fase 1 Cupons</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f3f5f7; --surface: #ffffff; --ink: #18202a; --muted: #566272; --line: #d5dbe2;
+  --steel: #7b8794; --steel-soft: #e6eaef; --flow: #0f7a78; --flow-soft: #dcefee;
+  --stop: #b45c00; --stop-soft: #fbead6; --ok: #2f7d32; --ok-soft: #e1f0e1;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161c; --surface: #18202a; --ink: #e6ebf0; --muted: #9aa6b4; --line: #2b3542;
+    --steel: #8a97a6; --steel-soft: #222c38; --flow: #4cc2bd; --flow-soft: #15302f;
+    --stop: #f0a347; --stop-soft: #3a2a17; --ok: #7cc97f; --ok-soft: #1c2f1d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161c; --surface: #18202a; --ink: #e6ebf0; --muted: #9aa6b4; --line: #2b3542;
+  --steel: #8a97a6; --steel-soft: #222c38; --flow: #4cc2bd; --flow-soft: #15302f;
+  --stop: #f0a347; --stop-soft: #3a2a17; --ok: #7cc97f; --ok-soft: #1c2f1d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6; padding-inline: 16px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 56px; padding-block: 40px 72px; }
+section, header.hero { display: grid; gap: 18px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; line-height: 1.15; }
+h1 { font-weight: 800; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-weight: 700; font-size: 1.6rem; }
+h3 { font-weight: 700; font-size: 1.05rem; }
+p { margin: 0; max-width: 70ch; }
+code { font-family: var(--font-mono); font-size: .87em; background: var(--steel-soft); padding: 1px 5px; border-radius: 4px; }
+.kicker { font-family: var(--font-mono); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--flow); }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.status { display: inline-flex; width: fit-content; background: var(--stop-soft); color: var(--stop); font-size: 0.85rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.links a { color: var(--flow); font-weight: 500; text-decoration: none; border-bottom: 1px solid currentColor; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; overflow-x: auto; }
+.plate svg { display: block; width: 100%; height: auto; min-width: 860px; }
+.s-flow { fill: var(--flow-soft); stroke: var(--flow); }
+.s-stop { fill: var(--stop-soft); stroke: var(--stop); }
+.s-ok { fill: var(--ok-soft); stroke: var(--ok); }
+.s-dia { fill: var(--surface); stroke: var(--flow); }
+.s-next { fill: none; stroke: var(--steel); stroke-dasharray: 5 4; }
+.a { stroke: var(--steel); fill: none; stroke-width: 1.8; }
+.t1 { fill: var(--ink); font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+.tok { fill: var(--ink); font-family: var(--font-body); font-weight: 600; font-size: 13px; }
+.t2 { fill: var(--muted); font-family: var(--font-body); font-size: 12px; }
+.tz { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; }
+.here { fill: var(--flow); font-family: var(--font-mono); font-size: 12px; font-weight: 500; }
+.zone { fill: none; stroke: var(--line); stroke-dasharray: 6 5; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; display: inline-block; }
+.caption { font-size: .88rem; color: var(--muted); }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+td.yes { color: var(--ok); font-weight: 600; } td.no { color: var(--stop); font-weight: 600; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.rule { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--flow); border-radius: 0 0 10px 10px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.rule p { font-size: .92rem; color: var(--muted); }
+.ph { font-family: var(--font-mono); font-size: .9em; color: var(--flow); }
+.tpls { display: grid; gap: 14px; }
+.tpl { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.tpl .meta { padding: 18px; display: grid; gap: 10px; align-content: start; border-right: 1px solid var(--line); }
+.tpl .meta p { font-size: .93rem; color: var(--muted); }
+.tpl .meta dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: .88rem; }
+.tpl .meta dt { color: var(--muted); }
+.tpl .meta dd { margin: 0; }
+.tpl pre { margin: 0; padding: 16px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; overflow-x: auto; background: var(--bg); border-radius: 0 12px 12px 0; }
+.impl { display: grid; gap: 10px; }
+.st { display: grid; grid-template-columns: 2.4em minmax(0,1fr); gap: 10px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--flow); border-radius: 8px; padding: 12px 14px; }
+.st.gate { border-left-color: var(--stop); }
+.st .n { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; color: var(--muted); line-height: 1.2; }
+.st .b { display: grid; gap: 4px; min-width: 0; }
+.st .h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.st p { font-size: .93rem; color: var(--muted); }
+.st .who { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+.tag { font-family: var(--font-mono); font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: var(--steel-soft); color: var(--ink); }
+.tag.stop { background: var(--stop-soft); color: var(--stop); }
+.tag.flow { background: var(--flow-soft); color: var(--flow); }
+.dec { display: grid; gap: 10px; }
+.d { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--stop); border-radius: 8px; padding: 12px 16px; display: grid; gap: 6px; }
+.d .q { font-family: var(--font-display); font-weight: 700; }
+ul.src { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: .92rem; color: var(--muted); }
+@media (max-width: 720px) {
+  .tpl { grid-template-columns: minmax(0, 1fr); }
+  .tpl .meta { border-right: 0; border-bottom: 1px solid var(--line); }
+  .tpl pre { border-radius: 0 0 12px 12px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <span class="kicker">#123 · cupons por loja · fase 1 de 2</span>
+    <h1>Fase 1: cupons configurados por campanha</h1>
+    <p class="lede">Hoje todo cupom vale para todas as lojas e não expira sozinho. Esta fase leva o cupom para a campanha, com validade padrão por loja e exceção por produto, e troca a expiração manual por um job no backend. O cliente passa a ver a validade do cupom no carrinho. A fase 2 cuida dos cupons já emitidos.</p>
+    <span class="status">Proposto · aguardando aprovação · revisão de 01/12/2026</span>
+    <div class="links"><a href="#">Plano geral da #123</a><a href="#">Fase 2 da #123</a><a href="#">Análise dos cupons vencidos</a></div>
+  </header>
+
+  <section>
+    <h2>Onde estamos</h2>
+    <p>O ADR está aprovado e a migração do campo está em PR. O próximo passo é o job de expiração, o primeiro a mexer em produção.</p>
+    <div class="plate" role="img" aria-label="Fluxo de cinco passos: um feito, um em andamento, um a fazer e dois que mexem em produção">
+      <svg viewBox="0 0 1080 170" xmlns="http://www.w3.org/2000/svg">
+        <rect x="22" y="50" width="184" height="66" rx="10" class="s-ok" stroke-width="1.6"/>
+        <text x="114" y="78" class="tok" text-anchor="middle">1 · ADR dos cupons</text>
+        <text x="114" y="99" class="t2" text-anchor="middle">feito · #124</text>
+        <path d="M206 83 L236 83" class="a"/>
+        <rect x="236" y="50" width="184" height="66" rx="10" class="s-flow" stroke-width="1.6"/>
+        <text x="328" y="78" class="tok" text-anchor="middle">2 · Campo na campanha</text>
+        <text x="328" y="99" class="t2" text-anchor="middle">em andamento · PR #125</text>
+        <text x="328" y="34" class="here" text-anchor="middle">▼ você está aqui</text>
+        <path d="M420 83 L450 83" class="a"/>
+        <rect x="450" y="50" width="184" height="66" rx="10" class="s-next" stroke-width="1.6"/>
+        <text x="542" y="78" class="tok" text-anchor="middle">3 · Exceção por produto</text>
+        <text x="542" y="99" class="t2" text-anchor="middle">a fazer</text>
+        <path d="M634 83 L664 83" class="a"/>
+        <rect x="664" y="50" width="184" height="66" rx="10" class="s-stop" stroke-width="1.6"/>
+        <text x="756" y="78" class="tok" text-anchor="middle">4 · Job de expiração</text>
+        <text x="756" y="99" class="t2" text-anchor="middle">mexe em prod</text>
+        <path d="M848 83 L878 83" class="a"/>
+        <rect x="878" y="50" width="184" height="66" rx="10" class="s-stop" stroke-width="1.6"/>
+        <text x="970" y="78" class="tok" text-anchor="middle">5 · Ligar por loja</text>
+        <text x="970" y="99" class="t2" text-anchor="middle">mexe em prod · go</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--ok-soft);border-color:var(--ok)"></i>feito</span>
+      <span><i style="background:var(--flow-soft);border-color:var(--flow)"></i>em andamento</span>
+      <span><i style="background:transparent;border-color:var(--steel);border-style:dashed"></i>a fazer</span>
+      <span><i style="background:var(--stop-soft);border-color:var(--stop)"></i>mexe em prod</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>O caminho</h2>
+    <div class="plate" role="img" aria-label="Fluxo de ponta a ponta: o job lê a validade do produto ou da campanha e expira ou mantém o cupom">
+      <svg viewBox="0 0 1080 300" xmlns="http://www.w3.org/2000/svg">
+        <rect x="10" y="20" width="300" height="260" rx="12" class="zone"/>
+        <text x="24" y="42" class="tz">BACKEND · JOB DIÁRIO</text>
+        <rect x="330" y="20" width="420" height="260" rx="12" class="zone"/>
+        <text x="344" y="42" class="tz">REGRA DE VALIDADE</text>
+        <rect x="770" y="20" width="300" height="260" rx="12" class="zone"/>
+        <text x="784" y="42" class="tz">BANCO · CARRINHO</text>
+        <rect x="40" y="120" width="240" height="60" rx="10" class="s-flow" stroke-width="1.6"/>
+        <text x="160" y="146" class="t1" text-anchor="middle">Lista cupons ativos</text>
+        <text x="160" y="166" class="t2" text-anchor="middle">em lotes de 500</text>
+        <path d="M280 150 L360 150" class="a"/>
+        <path d="M450 110 L540 150 L450 190 L360 150 Z" class="s-dia" stroke-width="1.6"/>
+        <text x="450" y="146" class="tok" text-anchor="middle">Produto tem</text>
+        <text x="450" y="162" class="tok" text-anchor="middle">exceção?</text>
+        <path d="M540 150 L590 150" class="a"/>
+        <text x="560" y="140" class="t2" text-anchor="middle">não</text>
+        <rect x="590" y="122" width="140" height="56" rx="10" class="s-flow" stroke-width="1.6"/>
+        <text x="660" y="146" class="tok" text-anchor="middle">dias da campanha</text>
+        <text x="660" y="164" class="t2" text-anchor="middle">ou padrão da loja</text>
+        <path d="M450 190 L450 240 L590 240" class="a"/>
+        <text x="462" y="218" class="t2">sim</text>
+        <rect x="590" y="214" width="140" height="52" rx="10" class="s-flow" stroke-width="1.6"/>
+        <text x="660" y="244" class="tok" text-anchor="middle">dias do produto</text>
+        <path d="M730 150 L800 150" class="a"/>
+        <path d="M730 240 L765 240 L765 160 L800 160" class="a"/>
+        <rect x="800" y="110" width="240" height="60" rx="10" class="s-stop" stroke-width="1.6"/>
+        <text x="920" y="136" class="t1" text-anchor="middle">Expira se vencido</text>
+        <text x="920" y="156" class="t2" text-anchor="middle">UPDATE em prod</text>
+        <rect x="800" y="200" width="240" height="56" rx="10" class="s-ok" stroke-width="1.6"/>
+        <text x="920" y="224" class="t1" text-anchor="middle">Cliente vê a validade</text>
+        <text x="920" y="244" class="t2" text-anchor="middle">no carrinho</text>
+      </svg>
+    </div>
+    <p class="caption">Teal é o fluxo normal, âmbar é o que escreve em produção e verde é o que o cliente vê. Os retângulos tracejados separam quem age em cada parte.</p>
+  </section>
+
+  <section>
+    <h2>Especificação</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Critério</th><th>Expiração manual</th><th>Job no backend</th><th>Na campanha</th></tr></thead>
+      <tbody>
+        <tr><td>Expira sozinho</td><td class="no">não</td><td class="yes">sim</td><td class="yes">sim (via job)</td></tr>
+        <tr><td>Validade por loja</td><td class="no">não</td><td class="yes">sim</td><td class="yes">sim</td></tr>
+        <tr><td>Exceção por produto</td><td class="no">não</td><td class="no">não</td><td class="yes">sim</td></tr>
+      </tbody>
+    </table></div>
+    <div class="rules">
+      <div class="rule"><h3><span class="ph">validDays</span> na campanha</h3><p>Validade padrão para todos os cupons da campanha.</p></div>
+      <div class="rule"><h3><span class="ph">validDays</span> no produto</h3><p>Exceção opcional; nulo herda da campanha.</p></div>
+      <div class="rule"><h3>Mínimo de 1 dia</h3><p>Valores menores são recusados na API com 400.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Detalhe por campanha</h2>
+    <div class="tpls" id="tpls"></div>
+  </section>
+
+  <section>
+    <h2>O que muda no que já existe</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Peça</th><th>Hoje</th><th>Depois</th></tr></thead>
+      <tbody>
+        <tr><td><code>campaign</code></td><td>sem validade</td><td>coluna <code>valid_days</code> (padrão 30)</td></tr>
+        <tr><td><code>expireCouponsManually</code></td><td>rodado pelo time de suporte</td><td>removido</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Plano de implementação</h2>
+    <div class="impl">
+      <div class="st"><span class="n">1</span><div class="b"><div class="h"><b>Migração do campo na campanha</b><span class="tag flow">backend</span></div><p>Migração <code>V042</code> com padrão 30 e DTO no contrato da campanha.</p><span class="who">backend pleno · sem dependência</span></div></div>
+      <div class="st"><span class="n">2</span><div class="b"><div class="h"><b>Exceção no produto e campo no painel</b><span class="tag flow">backend</span><span class="tag flow">front</span></div><p>Campo opcional na tela de edição da campanha.</p><span class="who">full-stack pleno · depende de 1</span></div></div>
+      <div class="st"><span class="n">3</span><div class="b"><div class="h"><b>Job diário de expiração</b><span class="tag flow">backend</span></div><p>Job em lotes de 500 com limite de updates por minuto.</p><span class="who">backend sênior · depende de 1</span></div></div>
+      <div class="st gate"><span class="n">4</span><div class="b"><div class="h"><b>Rodar o job em dry-run em prod</b><span class="tag stop">prod</span><span class="tag stop">validação</span></div><p>Só lista o que seria expirado e compara com o esperado.</p><span class="who">QA · depende de 3</span></div></div>
+      <div class="st gate"><span class="n">5</span><div class="b"><div class="h"><b>Ligar a expiração por loja</b><span class="tag stop">prod</span><span class="tag stop">go por loja</span></div><p>Loja a loja, começando pela loja demo.</p><span class="who">backend sênior · só com aprovação de cada loja</span></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Decisões</h2>
+    <div class="dec">
+      <div class="d"><b class="q">D1 · A validade fica na campanha ou na loja?</b><p><b>Decidido em 28/11: na campanha, com padrão da loja.</b> A campanha é o modelo; a loja só define o padrão.</p></div>
+      <div class="d"><b class="q">D2 · O que fazer com os cupons já emitidos?</b><p><b>Decidido em 01/12: fica para a fase 2.</b> Nenhum cupom antigo expira nesta fase.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Fontes</h2>
+    <ul class="src">
+      <li><code>acme-api/plans/coupon-expiry.md</code></li>
+      <li>#124 (ADR dos cupons) e PR #125</li>
+      <li>Análise "Cupons vencidos aceitos no checkout" (13/11)</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function(){
+  var TEMPLATES = [
+    { name: 'Frete grátis', desc: 'Campanha mais usada; vale para o carrinho todo.', days: 30, prod: 'herda', payload: { campaign: 'free-shipping', validDays: 30, appliesTo: ['cart'] } },
+    { name: 'Black Friday', desc: 'Validade curta, com exceção para eletrônicos.', days: 3, prod: 'eletrônicos: 1', payload: { campaign: 'black-friday', validDays: 3, productOverrides: [{ category: 'electronics', validDays: 1 }] } }
+  ];
+  var root = document.getElementById('tpls');
+  TEMPLATES.forEach(function(t){
+    var card = document.createElement('div'); card.className = 'tpl';
+    var meta = document.createElement('div'); meta.className = 'meta';
+    meta.innerHTML = '<h3></h3><p></p><dl><dt>Validade</dt><dd></dd><dt>Exceção</dt><dd></dd></dl>';
+    meta.querySelector('h3').textContent = t.name;
+    meta.querySelector('p').textContent = t.desc;
+    var dds = meta.querySelectorAll('dd'); dds[0].textContent = t.days + (t.days === 1 ? ' dia' : ' dias'); dds[1].textContent = t.prod;
+    var pre = document.createElement('pre'); pre.textContent = JSON.stringify(t.payload, null, 2);
+    card.appendChild(meta); card.appendChild(pre); root.appendChild(card);
+  });
+})();
+</script>
+</body>
+</html>

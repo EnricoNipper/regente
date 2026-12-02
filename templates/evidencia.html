@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidência Cancelamento em Massa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F2F4F7; --surface: #FFFFFF; --surface-2: #E9EDF2;
+  --ink: #17212B; --ink-2: #4A5866; --ink-3: #74818E; --line: #D5DCE4;
+  --accent: #0B7285; --accent-soft: #DCEFF3;
+  --ok: #2B6E45; --ok-soft: #DDF1E4;
+  --warn: #9A5B00; --warn-soft: #FFF1D6;
+  --bad: #A33A32; --bad-soft: #F8E0DD;
+  --term-bg: #0D1418; --term-ink: #DCEEEA; --term-muted: #6C8B87; --term-accent: #6FD9C7;
+  --shadow: 0 1px 2px rgba(23, 33, 43, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0E1318; --surface: #161C23; --surface-2: #1E262F;
+    --ink: #E7ECF1; --ink-2: #AEB9C4; --ink-3: #7F8B97; --line: #2A343F;
+    --accent: #4FC3D0; --accent-soft: #123A41;
+    --ok: #7BD39A; --ok-soft: #14301F;
+    --warn: #F0B35A; --warn-soft: #3A2B10;
+    --bad: #F08B82; --bad-soft: #3B1A17;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0E1318; --surface: #161C23; --surface-2: #1E262F;
+  --ink: #E7ECF1; --ink-2: #AEB9C4; --ink-3: #7F8B97; --line: #2A343F;
+  --accent: #4FC3D0; --accent-soft: #123A41;
+  --ok: #7BD39A; --ok-soft: #14301F;
+  --warn: #F0B35A; --warn-soft: #3A2B10;
+  --bad: #F08B82; --bad-soft: #3B1A17;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 16px; line-height: 1.55; padding: 40px 16px 64px; }
+.page { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3 { font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif; font-weight: 700; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(1.9rem, 4.5vw, 2.5rem); text-wrap: balance; }
+h2 { font-size: 1.4rem; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+code, pre { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+code { font-size: .85em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+header.top { display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.lead { font-size: 1.05rem; color: var(--ink-2); max-width: 68ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 500; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.chip.ok { border-color: transparent; background: var(--ok-soft); color: var(--ok); }
+.chip.ok::before { background: var(--ok); }
+.chip.bad { border-color: transparent; background: var(--bad-soft); color: var(--bad); }
+.chip.bad::before { background: var(--bad); }
+.chip.accent { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+.chip.accent::before { background: var(--accent); }
+nav.sections { display: flex; flex-wrap: wrap; gap: 6px; }
+nav.sections a { font-size: .82rem; color: var(--ink-2); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; background: var(--surface); }
+nav.sections a:hover { border-color: var(--accent); color: var(--accent); }
+section.step { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 16px; }
+.step-head { display: flex; gap: 14px; align-items: flex-start; }
+.step-num { font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 700; font-size: 1.6rem; color: var(--accent); line-height: 1; flex: none; min-width: 1.6ch; }
+.step-head-text { display: flex; flex-direction: column; gap: 4px; }
+.step-head-text p { color: var(--ink-2); font-size: .95rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow); min-width: 0; }
+.card-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.muted { color: var(--ink-2); font-size: .93rem; }
+.tblwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table.results { width: 100%; border-collapse: collapse; font-size: .92rem; }
+table.results th, table.results td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+table.results tr:last-child td { border-bottom: 0; }
+table.results th { color: var(--ink-3); font-size: .72rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.status.ok { background: var(--ok-soft); color: var(--ok); }
+.status.bad { background: var(--bad-soft); color: var(--bad); }
+.status.warn { background: var(--warn-soft); color: var(--warn); }
+.expect { background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; font-size: .93rem; }
+.kv { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 8px 14px; font-size: .9rem; margin: 0; }
+.kv dt { color: var(--ink-3); font-size: .78rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; padding-top: .15em; }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+figcaption { font-size: .82rem; color: var(--ink-2); display: flex; gap: 6px; align-items: baseline; }
+.tag { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); flex: none; }
+.tag.ok { background: var(--ok-soft); color: var(--ok); }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.crop { position: relative; overflow: hidden; aspect-ratio: var(--w) / var(--h); max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.crop img { position: absolute; top: 0; left: 0; max-width: none; width: calc(1920 / var(--w) * 100%); transform: translate(calc(var(--x) / 1920 * -100%), calc(var(--y) / 1080 * -100%)); }
+.crop.gone { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-size: .88rem; font-weight: 500; color: var(--accent); }
+.full-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.shot { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot-cap { font-size: .78rem; color: var(--ink-2); margin-top: 4px; overflow-wrap: anywhere; }
+.shot-cap strong { font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: .74rem; color: var(--ink); }
+.checklist { display: flex; flex-direction: column; gap: 10px; }
+.check-item { display: flex; gap: 10px; align-items: flex-start; }
+.mark { flex: none; line-height: 1.4; }
+.check-title { font-weight: 600; font-size: .92rem; }
+.check-detail { font-size: .88rem; color: var(--ink-2); }
+.term { position: relative; background: var(--term-bg); color: var(--term-ink); border-radius: 8px; overflow: hidden; }
+.term-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; background: rgba(255,255,255,.04); border-bottom: 1px solid rgba(255,255,255,.08); }
+.term-label { font-family: "IBM Plex Mono", monospace; font-size: .72rem; color: var(--term-muted); }
+.term pre { margin: 0; padding: 13px 14px; font-size: .8rem; line-height: 1.55; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.tok-cmt { color: var(--term-muted); }
+.tok-cmd { color: var(--term-accent); }
+.footer-note { font-size: .8rem; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 14px; }
+@media (max-width: 640px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .kv dd { margin-bottom: 8px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <span class="eyebrow">Relatório de execução · pedidos · PR #123 · front web</span>
+    <h1>Cancelamento em massa mantém a seleção entre páginas</h1>
+    <p class="lead">Suíte Playwright rodada contra o ambiente local com o seed de 61 pedidos da loja demo. Cobre seleção, contagem, cancelamento com motivo e a paginação depois do cancelamento.</p>
+    <div class="chips">
+      <span class="chip ok">11 de 12 testes passam, nas 3 execuções</span>
+      <span class="chip bad">1 bug de produto encontrado</span>
+      <span class="chip accent">só web (app mobile não validado)</span>
+      <span class="chip">banco original intocado</span>
+    </div>
+    <nav class="sections" aria-label="Seções">
+      <a href="#resumo">01 Resumo</a><a href="#ambiente">02 Ambiente</a><a href="#telas">03 Telas</a><a href="#regressoes">04 Regressões</a><a href="#rodar">05 Como rodar</a>
+    </nav>
+  </header>
+
+  <section class="step" id="resumo">
+    <div class="step-head"><span class="step-num">01</span><div class="step-head-text"><h2>Resumo</h2><p>Cada comportamento do PR e o resultado na web.</p></div></div>
+    <div class="tblwrap"><table class="results">
+      <thead><tr><th>Comportamento</th><th>Escopo</th><th>Resultado</th></tr></thead>
+      <tbody>
+        <tr><td>Seleção persiste ao trocar de página</td><td>4 cenários</td><td><span class="status ok">passou</span></td></tr>
+        <tr><td>Barra mostra a contagem total selecionada</td><td>3 cenários</td><td><span class="status ok">passou</span></td></tr>
+        <tr><td>Cancelamento exige motivo</td><td>4 cenários</td><td><span class="status ok">passou</span></td></tr>
+        <tr><td>Paginação recalculada depois do cancelamento</td><td>1 cenário</td><td><span class="status bad">falhou</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="expect"><b>Leitura:</b> a seleção e o cancelamento funcionam como pedido. Depois de cancelar a última página inteira, a lista fica numa página vazia em vez de voltar para a anterior (seção 04).</div>
+  </section>
+
+  <section class="step" id="ambiente">
+    <div class="step-head"><span class="step-num">02</span><div class="step-head-text"><h2>Ambiente</h2><p>O que estava rodando durante a execução.</p></div></div>
+    <div class="card">
+      <dl class="kv">
+        <dt>Escopo</dt><dd>Somente o front <strong>web</strong>.</dd>
+        <dt>Backend</dt><dd><code>main</code> @ <code>a41c9e2</code>, container <code>acme-api-1</code></dd>
+        <dt>Front</dt><dd>Imagem <code>acme-web:pr-123-7f03b1d</code></dd>
+        <dt>Testes</dt><dd><code>acme-e2e</code> · branch <code>evidence/bulk-cancel</code> @ <code>c22e810</code></dd>
+        <dt>Dados</dt><dd>Seed <code>orders-61.sql</code> no banco <code>acme_evidence</code></dd>
+        <dt>Banco original</dt><dd><code>acme_orders</code> não foi tocado.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="step" id="telas">
+    <div class="step-head"><span class="step-num">03</span><div class="step-head-text"><h2>Telas</h2><p>O que se vê na tela em cada checagem.</p></div></div>
+    <div class="card">
+      <div class="card-title"><h3>Seleção persiste entre páginas</h3><code>bulk-03</code></div>
+      <p class="muted">Marca 15 pedidos na página 1, vai para a página 2, marca mais 3 e volta. Os 15 continuam marcados e a barra soma 18.</p>
+      <div class="pair">
+        <figure><div class="crop" style="--x:280;--y:150;--w:900;--h:300"><img data-shot="sel" alt="Barra com 18 pedidos selecionados" loading="lazy"></div><figcaption><span class="tag ok">vê</span>barra: 18 pedidos selecionados</figcaption></figure>
+        <figure><div class="crop" style="--x:280;--y:900;--w:900;--h:150"><img data-shot="sel" alt="Paginação na página 1 de 5" loading="lazy"></div><figcaption><span class="tag ok">resultado</span>de volta à página 1, checkboxes mantidos</figcaption></figure>
+      </div>
+      <details><summary>Ver as telas inteiras</summary><div class="full-grid">
+        <div><div class="shot"><img data-shot="sel" alt="Tela inteira da lista com seleção" loading="lazy"></div><div class="shot-cap"><strong>orders-03-selection-18-of-61</strong> página 1 com 18 selecionados</div></div>
+      </div></details>
+    </div>
+  </section>
+
+  <section class="step" id="regressoes">
+    <div class="step-head"><span class="step-num">04</span><div class="step-head-text"><h2>Regressões, bug e robustez</h2><p>O que quebrou e o que ficou de fora.</p></div></div>
+    <div class="card">
+      <div class="card-title"><h3>Página vazia depois de cancelar a última página</h3><span class="status bad">bug</span></div>
+      <p class="muted"><b>Repro:</b> ir para a página 5 (61–61 de 61), selecionar o único pedido e cancelar. <b>Causa provável:</b> o front não recalcula <code>page</code> quando o total cai abaixo do offset.</p>
+      <figure><div class="crop gone" style="--x:280;--y:150;--w:900;--h:300"><img data-shot="empty" alt="Lista vazia na página 5 de 4" loading="lazy"></div><figcaption><span class="tag bad">vê</span>"Nenhum pedido" com 60 pedidos restantes</figcaption></figure>
+      <div class="checklist">
+        <div class="check-item"><span class="mark">✅</span><div><div class="check-title">3 execuções seguidas</div><div class="check-detail">Mesmo resultado nas três, sem flake.</div></div></div>
+        <div class="check-item"><span class="mark">⚠️</span><div><div class="check-title">Não testado</div><div class="check-detail">App mobile (fora do escopo pedido) e mais de 500 pedidos selecionados.</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" id="rodar">
+    <div class="step-head"><span class="step-num">05</span><div class="step-head-text"><h2>Como rodar</h2><p>Contra o ambiente local, com o seed aplicado.</p></div></div>
+    <div class="term"><div class="term-bar"><span class="term-label">playwright</span></div><pre><span class="tok-cmt"># seed isolado (não toca o banco original)</span>
+<span class="tok-cmd">psql</span> -d acme_evidence -f seeds/orders-61.sql
+<span class="tok-cmt"># specs</span>
+<span class="tok-cmd">npx</span> playwright test tests/authentication.spec.ts tests/orders/bulk-cancel --repeat-each=3</pre></div>
+  </section>
+
+  <p class="footer-note">Gerado em 01/12/2026 às 16:42 · exemplo com conteúdo fictício.</p>
+</div>
+
+<script>
+(function(){
+  function screen(kind){
+    var empty = kind === 'empty';
+    var rows = '';
+    if (!empty) {
+      for (var i = 0; i < 9; i++) {
+        var y = 230 + i * 72;
+        rows += '<rect x="300" y="' + y + '" width="1560" height="60" fill="#fff" stroke="#D5DCE4"/><rect x="320" y="' + (y + 20) + '" width="20" height="20" rx="3" fill="#0B7285" stroke="#0B7285"/><rect x="370" y="' + (y + 18) + '" width="360" height="12" fill="#17212B" opacity=".7"/><rect x="370" y="' + (y + 38) + '" width="220" height="9" fill="#74818E" opacity=".6"/>';
+      }
+    }
+    var bar = empty
+      ? '<text x="1080" y="520" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#74818E">Nenhum pedido</text><text x="1080" y="566" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#A33A32">página 5 de 4</text>'
+      : '<rect x="300" y="160" width="860" height="52" rx="6" fill="#0B7285"/><text x="324" y="194" font-family="sans-serif" font-size="24" fill="#fff">18 pedidos selecionados · Cancelar</text>';
+    var pager = '<text x="320" y="975" font-family="monospace" font-size="24" fill="#4A5866">' + (empty ? '61–61 de 60' : '1–15 de 61') + '</text><rect x="700" y="950" width="44" height="36" rx="4" fill="#0B7285"/><text x="722" y="975" text-anchor="middle" font-family="monospace" font-size="20" fill="#fff">' + (empty ? '5' : '1') + '</text>';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="#F2F4F7"/><rect width="260" height="1080" fill="#17212B"/><rect width="1920" height="72" fill="#fff" stroke="#D5DCE4"/><text x="300" y="46" font-family="sans-serif" font-size="28" fill="#17212B">Pedidos</text>' + bar + rows + pager + '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  var cache = {};
+  document.querySelectorAll('img[data-shot]').forEach(function(img){
+    var k = img.dataset.shot;
+    img.src = cache[k] || (cache[k] = screen(k));
+  });
+})();
+</script>
+</body>
+</html>

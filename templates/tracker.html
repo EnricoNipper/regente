@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker Recibos PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #1a1f2b; --muted: #5c6577; --line: #dde1e8;
+  --accent: #2d5bd7; --accent-soft: #e6ecfb;
+  --ok: #0f7a5c; --ok-soft: #e1f4ec;
+  --warn: #a55a00; --warn-soft: #fdf0dc;
+  --crit: #b4232f; --crit-soft: #fbe7e9;
+  --code-bg: #f0f2f6; --shade: rgba(10, 14, 22, 0.82);
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151c; --surface: #1a1e27; --fg: #e6e9ef; --muted: #9aa3b5; --line: #2c3240;
+    --accent: #7c9cf5; --accent-soft: #232c45; --ok: #4fcfa2; --ok-soft: #17332a;
+    --warn: #f0b060; --warn-soft: #3a2b16; --crit: #f2848c; --crit-soft: #3d1c21; --code-bg: #11141a;
+    --shade: rgba(0, 0, 0, 0.86);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151c; --surface: #1a1e27; --fg: #e6e9ef; --muted: #9aa3b5; --line: #2c3240;
+  --accent: #7c9cf5; --accent-soft: #232c45; --ok: #4fcfa2; --ok-soft: #17332a;
+  --warn: #f0b060; --warn-soft: #3a2b16; --crit: #f2848c; --crit-soft: #3d1c21; --code-bg: #11141a;
+  --shade: rgba(0, 0, 0, 0.86);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 15px/1.5 var(--font-body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 64px; display: grid; gap: 22px; }
+h1, h2 { font-family: var(--font-display); font-weight: 600; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(1.7rem, 3.5vw, 2.3rem); text-wrap: balance; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 0; font-weight: 600; color: var(--muted); }
+p { margin: 0; }
+code { font-family: var(--font-mono); font-size: .86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+.top { display: grid; gap: 14px; }
+.lede { max-width: 82ch; color: var(--muted); }
+.versions, .tally { display: flex; flex-wrap: wrap; gap: 8px; }
+.ver { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; display: grid; gap: 1px; min-width: 0; }
+.ver span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.ver b { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tally .t { display: flex; gap: 8px; align-items: baseline; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: .86rem; color: var(--muted); }
+.tally .t b { font-family: var(--font-display); font-size: 1.3rem; font-variant-numeric: tabular-nums; color: var(--fg); }
+.tally .t.presente b { color: var(--crit); }
+.tally .t.parcial b { color: var(--warn); }
+.tally .t.decidir b { color: var(--accent); }
+.tally .t.resolvido b { color: var(--ok); }
+.rules { background: var(--warn-soft); border-radius: 10px; padding: 14px 18px; display: grid; gap: 8px; }
+.rules ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: .92rem; }
+.order { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.order > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; display: grid; gap: 6px; }
+.order ol, .order ul { margin: 0; padding-left: 1.3em; font-size: .92rem; display: grid; gap: 3px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters button { font: inherit; font-size: 0.86rem; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.conn { font-size: .8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.conn.on::before { background: var(--ok); }
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
+nav.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); display: grid; gap: 4px; }
+nav.rail .overall { display: grid; gap: 6px; padding: 4px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+nav.rail .who { font-size: .8rem; color: var(--muted); }
+nav.rail a { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; text-decoration: none; color: var(--fg); padding: 7px 10px; border-radius: 8px; font-size: 0.9rem; }
+nav.rail a:hover { background: var(--surface); }
+nav.rail a .n { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
+nav.rail a.complete .n { color: var(--ok); }
+.bar { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .3s; }
+main { display: grid; gap: 34px; min-width: 0; }
+section.group { display: grid; gap: 12px; scroll-margin-top: 16px; min-width: 0; }
+.group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.group-head .id { font-family: var(--font-mono); font-size: .85rem; color: var(--muted); }
+.desc { color: var(--muted); max-width: 80ch; }
+.dep { font-size: 0.86rem; background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; }
+.disc { display: grid; gap: 10px; background: var(--ok-soft); border-radius: 10px; padding: 12px 16px; min-width: 0; }
+.disc.pending { background: var(--code-bg); }
+.disc .cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; font-size: .9rem; }
+.extra { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.extra table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.extra th, .extra td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.extra tr:last-child td { border-bottom: 0; }
+.extra th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; min-width: 0; }
+.item[hidden] { display: none; }
+.item.done { background: var(--bg); }
+.item input[type=checkbox] { width: 20px; height: 20px; margin: 3px 0 0; accent-color: var(--ok); cursor: pointer; }
+.item .body { display: grid; gap: 10px; min-width: 0; }
+.item .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.item .iid { font-family: var(--font-mono); font-size: .82rem; color: var(--muted); }
+.item .title { font-weight: 600; }
+.item .by { font-size: .78rem; color: var(--muted); }
+.chip { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 8px; border-radius: 999px; }
+.chip.presente { background: var(--crit-soft); color: var(--crit); }
+.chip.parcial { background: var(--warn-soft); color: var(--warn); }
+.chip.decidir { background: var(--accent-soft); color: var(--accent); }
+.chip.resolvido { background: var(--ok-soft); color: var(--ok); }
+.chip.validar { background: var(--code-bg); color: var(--fg); border: 1px dashed var(--muted); }
+.chip.sev { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.cols { display: grid; gap: 10px; }
+.cols.three { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: stretch; }
+.cols.three .col { border-radius: 8px; padding: 10px 12px; gap: 6px; display: grid; align-content: start; font-size: .9rem; }
+.col.rev { background: var(--crit-soft); } .col.rev h3 { color: var(--crit); }
+.col.iss { background: var(--accent-soft); } .col.iss h3 { color: var(--accent); }
+.col.now { border: 1px solid var(--line); }
+.codenote { font-size: .82rem; color: var(--muted); }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+figure { margin: 0; display: grid; gap: 4px; }
+figure button { padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--code-bg); cursor: zoom-in; display: block; width: 100%; }
+figure img { display: block; width: 100%; height: 132px; object-fit: cover; object-position: top left; }
+figcaption { font-size: .8rem; color: var(--muted); }
+figcaption b.hoje { color: var(--crit); } figcaption b.plan { color: var(--ok); }
+dialog { border: 0; padding: 0; background: transparent; max-width: min(1100px, 94vw); max-height: 92vh; }
+dialog::backdrop { background: var(--shade); }
+.lb { background: var(--surface); color: var(--fg); border-radius: 10px; overflow: hidden; }
+.lb-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; font-size: .86rem; border-bottom: 1px solid var(--line); }
+.lb-bar button { font: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.lb img { display: block; width: 100%; height: auto; max-height: 80vh; object-fit: contain; }
+@media (max-width: 820px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  nav.rail { position: static; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  nav.rail .overall { grid-column: 1 / -1; }
+  .order, .disc .cols2 { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Recibos em PDF da Acme: revisão por sub-issue</h1>
+    <p class="lede">Itens levantados na revisão dos recibos em PDF com lojistas parceiros, agrupados pelas sub-issues da #123. Cada item mostra o que foi relatado, o que a issue pede e como está hoje. Marque o checkbox quando validar o item na tela: a marcação fica registrada com seu nome e a data para todo mundo que abrir esta página.</p>
+    <div class="versions">
+      <div class="ver"><span>Ambiente</span><b>staging · loja demo</b></div>
+      <div class="ver"><span>backend main</span><b>9c41e07a</b></div>
+      <div class="ver"><span>web main</span><b>3b8f21d0</b></div>
+      <div class="ver"><span>Varredura</span><b>01/12/2026</b></div>
+    </div>
+    <div class="tally" id="tally"></div>
+  </header>
+
+  <div class="rules">
+    <h3 style="color:var(--warn)">Como ler</h3>
+    <ul>
+      <li><b>Presente</b>: o problema ainda acontece. <b>Parcial</b>: melhorou, mas falta parte. <b>A decidir</b>: precisa de definição de produto. <b>Validar</b>: corrigido, falta alguém conferir. <b>Resolvido</b>: conferido.</li>
+      <li>Os prints de hoje são do staging (loja demo); os planejados são do protótipo, não da tela real.</li>
+    </ul>
+  </div>
+
+  <div class="order">
+    <div><h3>Travas fora do time</h3><ul><li>Logo das lojas em alta resolução (time de marketing)</li><li>Definição do fuso para lojas em mais de um estado</li></ul></div>
+    <div><h3>Ordem</h3><ol><li>Cabeçalho e fuso (#124)</li><li>Tabela de itens (#125)</li><li>Envio por e-mail (#126)</li></ol></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="filters" role="group" aria-label="Filtro" id="filters"></div>
+    <span class="conn" id="conn">registro só neste navegador</span>
+  </div>
+
+  <div class="layout">
+    <nav class="rail" id="rail" aria-label="Sub-issues"><div class="overall"><span class="who" id="overall-label">0 de 0</span><div class="bar"><i id="overall-bar"></i></div></div></nav>
+    <main id="main"></main>
+  </div>
+</div>
+
+<dialog id="lightbox" aria-label="Print ampliado"><div class="lb"><div class="lb-bar"><span id="lb-cap"></span><button type="button" id="lb-close">Fechar</button></div><img id="lb-img" alt=""></div></dialog>
+
+<script>
+(function(){
+  var ISSUE = { repo: 'acme/web', parent: 123 };
+  var GROUPS = [
+    { id: 124, title: 'Cabeçalho e fuso', dep: null,
+      desc: 'O topo do recibo: logo, data e fuso dos horários.',
+      disc: { gain: 'O cliente confere a data da compra sem abrir os itens.', change: 'Data e fuso passam a vir da loja, não do servidor.' },
+      items: [
+        { id: '124.1', title: 'Horários em UTC', verdict: 'presente', sev: 'alto', rev: 'Compras das 21h aparecem no dia seguinte.', iss: 'Usar o fuso da loja em todo o PDF.', now: 'Ainda em UTC.', code: 'ReceiptRenderer.formatInstant()', shots: [['hoje', 'pdf-utc'], ['plan', 'pdf-local']] },
+        { id: '124.2', title: 'Logo borrado', verdict: 'validar', sev: 'baixo', rev: 'Logo da loja borrado na impressão.', iss: 'Aceitar SVG ou PNG de 600 px.', now: 'Corrigido no PR #127; falta conferir.', code: null, shots: [] }
+      ] },
+    { id: 125, title: 'Tabela de itens', dep: 'backend <a href="#">#128</a> (impostos por item).',
+      desc: 'A tabela principal com uma linha por item do pedido.',
+      disc: null,
+      extra: [['Coluna', 'Hoje', 'Pedido'], ['Imposto', '—', 'valor por item'], ['Foto', 'link', 'miniatura']],
+      items: [
+        { id: '125.1', title: 'Sem coluna de imposto', verdict: 'parcial', sev: 'medio', rev: 'O lojista não consegue conferir o imposto.', iss: 'Coluna com o imposto de cada item.', now: 'Aparece só no total do pedido.', code: 'ReceiptLine.tax', shots: [['hoje', 'table-now']] },
+        { id: '125.2', title: 'Miniatura da foto', verdict: 'decidir', sev: 'medio', rev: 'Link quebra no PDF impresso.', iss: 'Miniatura no lugar do link.', now: 'Link para o detalhe.', code: null, shots: [] }
+      ] },
+    { id: 126, title: 'Envio por e-mail', dep: null,
+      desc: 'Recibo enviado por e-mail depois da compra.',
+      disc: 'pending',
+      items: [
+        { id: '126.1', title: 'Assunto do e-mail com horário UTC', verdict: 'resolvido', sev: 'baixo', rev: 'O horário no assunto não batia com a compra.', iss: 'Horário no fuso da loja.', now: 'Corrigido e conferido.', code: 'ReceiptMailer.subject', shots: [] }
+      ] }
+  ];
+  var VERDICT = { presente: 'Presente', parcial: 'Parcial', decidir: 'A decidir', validar: 'Validar', resolvido: 'Resolvido' };
+  var SEV = { alto: 'Alto', medio: 'Médio', baixo: 'Baixo' };
+  var KEY = 'tracker-pdf-123';
+  var marks = {}, db = null, me = null, filter = 'all';
+  try { marks = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { marks = {}; }
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function mock(kind){
+    var plan = kind === 'pdf-local';
+    var lines = '';
+    for (var i = 0; i < 6; i++) lines += '<rect x="40" y="' + (130 + i * 34) + '" width="520" height="24" fill="' + (i % 2 ? '#fff' : '#f0f2f6') + '"/><text x="52" y="' + (147 + i * 34) + '" font-family="monospace" font-size="13" fill="#1a1f2b">' + (plan ? '2' + i + ':1' + i + ' BRT' : '0' + i + ':1' + i + ' UTC') + '   Item 0' + (i + 1) + '   R$ 49,90</text>';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360"><rect width="600" height="360" fill="#fff"/><rect x="40" y="30" width="90" height="40" fill="#e6ecfb"/><text x="150" y="56" font-family="sans-serif" font-size="18" fill="#1a1f2b">Recibo · Pedido #48213</text><text x="40" y="105" font-family="sans-serif" font-size="13" fill="' + (plan ? '#0f7a5c' : '#b4232f') + '">' + (plan ? 'Compra: 30/11 · horários em BRT' : 'Compra: 01/12') + '</text>' + lines + '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function isDone(it){ return !!marks[it.id]; }
+  function visible(it){
+    if (filter === 'all') return true;
+    if (filter === 'open') return !isDone(it);
+    return it.verdict === filter;
+  }
+
+  function renderFilters(){
+    var el = document.getElementById('filters'); el.innerHTML = '';
+    [['all', 'Tudo'], ['open', 'Pendentes']].concat(Object.keys(VERDICT).map(function(k){ return [k, VERDICT[k]]; })).forEach(function(f){
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.f = f[0]; b.textContent = f[1];
+      b.setAttribute('aria-pressed', filter === f[0] ? 'true' : 'false');
+      b.onclick = function(){ filter = f[0]; render(); };
+      el.appendChild(b);
+    });
+  }
+  function renderTally(){
+    var counts = {}; GROUPS.forEach(function(g){ g.items.forEach(function(it){ counts[it.verdict] = (counts[it.verdict] || 0) + 1; }); });
+    document.getElementById('tally').innerHTML = Object.keys(VERDICT).map(function(k){ return '<div class="t ' + k + '"><b>' + (counts[k] || 0) + '</b>' + VERDICT[k] + '</div>'; }).join('');
+  }
+  function renderRail(){
+    var rail = document.getElementById('rail');
+    rail.querySelectorAll('a').forEach(function(a){ a.remove(); });
+    var all = 0, done = 0;
+    GROUPS.forEach(function(g){
+      var d = g.items.filter(isDone).length; all += g.items.length; done += d;
+      var a = document.createElement('a'); a.href = '#g-' + g.id; if (d === g.items.length) a.className = 'complete';
+      a.innerHTML = '<span>#' + g.id + ' ' + esc(g.title) + '</span><span class="n">' + d + '/' + g.items.length + '</span>';
+      rail.appendChild(a);
+    });
+    document.getElementById('overall-label').textContent = done + ' de ' + all + ' itens validados';
+    document.getElementById('overall-bar').style.width = (all ? done / all * 100 : 0) + '%';
+  }
+  function renderMain(){
+    var main = document.getElementById('main'); main.innerHTML = '';
+    GROUPS.forEach(function(g){
+      var sec = document.createElement('section'); sec.className = 'group'; sec.id = 'g-' + g.id;
+      var h = '<div class="group-head"><h2>' + esc(g.title) + '</h2><span class="id">' + ISSUE.repo + '#' + g.id + '</span></div>';
+      if (g.dep) h += '<div class="dep"><b>Depende de:</b> ' + g.dep + '</div>';
+      h += '<p class="desc">' + esc(g.desc) + '</p>';
+      if (g.disc === 'pending') h += '<div class="disc pending"><h3>Discovery</h3><p>Ainda não passou pela discovery.</p></div>';
+      else if (g.disc) h += '<div class="disc"><h3 style="color:var(--ok)">Discovery</h3><div class="cols2"><div><b>Ganho:</b> ' + esc(g.disc.gain) + '</div><div><b>O que muda:</b> ' + esc(g.disc.change) + '</div></div></div>';
+      if (g.extra) h += '<div class="extra"><table><thead><tr>' + g.extra[0].map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + g.extra.slice(1).map(function(r){ return '<tr>' + r.map(function(c){ return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      sec.innerHTML = h;
+      g.items.forEach(function(it){
+        var m = marks[it.id];
+        var card = document.createElement('article'); card.className = 'item' + (m ? ' done' : ''); card.hidden = !visible(it);
+        var shots = it.shots.length ? '<div class="shots">' + it.shots.map(function(s){
+          var lbl = s[0] === 'hoje' ? '<b class="hoje">Hoje</b>' : '<b class="plan">Planejado</b>';
+          return '<figure><button type="button" data-zoom="' + s[1] + '" data-cap="' + it.id + ' · ' + (s[0] === 'hoje' ? 'Hoje' : 'Planejado') + '"><img data-mock="' + s[1] + '" alt="Print ' + (s[0] === 'hoje' ? 'de hoje' : 'planejado') + ' do item ' + it.id + '"></button><figcaption>' + lbl + ' · ' + esc(it.title) + '</figcaption></figure>';
+        }).join('') + '</div>' : '';
+        card.innerHTML = '<input type="checkbox" data-id="' + it.id + '" aria-label="Validei o item ' + it.id + '"' + (m ? ' checked' : '') + '>' +
+          '<div class="body"><div class="head"><span class="iid">' + it.id + '</span><span class="title">' + esc(it.title) + '</span><span class="chip ' + it.verdict + '">' + VERDICT[it.verdict] + '</span><span class="chip sev">' + SEV[it.sev] + '</span></div>' +
+          '<span class="by">' + (m ? 'Validado por ' + esc(m.by) + ' em ' + esc(m.at) : 'Ainda não validado') + '</span>' +
+          '<div class="cols three"><div class="col rev"><h3>Relatado na revisão</h3><p>' + esc(it.rev) + '</p></div><div class="col iss"><h3>O que a issue pede</h3><p>' + esc(it.iss) + '</p></div><div class="col now"><h3>Hoje</h3><p>' + esc(it.now) + '</p></div></div>' +
+          (it.code ? '<p class="codenote">Código: <code>' + esc(it.code) + '</code></p>' : '') + shots + '</div>';
+        sec.appendChild(card);
+      });
+      main.appendChild(sec);
+    });
+    main.querySelectorAll('img[data-mock]').forEach(function(img){ img.src = mock(img.dataset.mock); });
+  }
+  function render(){ renderFilters(); renderTally(); renderRail(); renderMain(); }
+
+  document.addEventListener('change', function(e){
+    var cb = e.target; if (!cb.matches || !cb.matches('.item input[type=checkbox]')) return;
+    var id = cb.dataset.id;
+    if (cb.checked) marks[id] = { by: me || 'você', at: new Date().toLocaleDateString('pt-BR') }; else delete marks[id];
+    try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (err) {}
+    if (db) { try { if (cb.checked) db.collection('marks').doc(id).set(marks[id]); else db.collection('marks').doc(id).delete(); } catch (err) {} }
+    render();
+  });
+  var dlg = document.getElementById('lightbox');
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-zoom]'); if (!b) return;
+    document.getElementById('lb-img').src = b.querySelector('img').src;
+    document.getElementById('lb-img').alt = b.querySelector('img').alt;
+    document.getElementById('lb-cap').textContent = b.dataset.cap;
+    if (dlg.showModal) dlg.showModal();
+  });
+  document.getElementById('lb-close').onclick = function(){ dlg.close(); };
+  dlg.addEventListener('click', function(e){ if (e.target === dlg) dlg.close(); });
+
+  render();
+
+  if (window.claude && window.claude.use) {
+    window.claude.use('user').then(function(u){ if (u && u.name) me = u.name; }).catch(function(){});
+    window.claude.use('db').then(function(d){
+      if (!d) return; db = d;
+      var c = document.getElementById('conn'); c.textContent = 'registro compartilhado conectado'; c.classList.add('on');
+      d.collection('marks').onSnapshot(function(snap){
+        var next = {};
+        snap.docs.forEach(function(doc){ var v = doc.data(); if (v && v.by) next[doc.id] = v; });
+        marks = next; render();
+      });
+    }).catch(function(){});
+  }
+})();
+</script>
+</body>
+</html>

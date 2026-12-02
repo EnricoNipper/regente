@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbook Banco de Pedidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --fg:#1b2420; --muted:#5d6a63; --line:#dbe0db;
+  --accent:#0f6b4f; --accent-soft:#e1f1ea; --warn:#9a5b00; --warn-soft:#fbf0dc; --bad:#a3302a; --bad-soft:#f9e4e2; --code:#eef1ee;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121815; --panel:#1a221e; --fg:#e6ebe7; --muted:#9aa89f; --line:#2c3832;
+  --accent:#58c49c; --accent-soft:#17352a; --warn:#e3b05a; --warn-soft:#3a2d12; --bad:#ef8a83; --bad-soft:#3d1c1a; --code:#101613; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121815; --panel:#1a221e; --fg:#e6ebe7; --muted:#9aa89f; --line:#2c3832;
+  --accent:#58c49c; --accent-soft:#17352a; --warn:#e3b05a; --warn-soft:#3a2d12; --bad:#ef8a83; --bad-soft:#3d1c1a; --code:#101613; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.55 var(--sans)}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.wrap{max-width:62rem;margin:0 auto;padding-inline:16px}
+main.wrap{padding-block:20px 64px}
+h1{font-size:1.45rem;font-weight:600;margin:0;line-height:1.25}
+h2{font-size:1.15rem;font-weight:600;margin:0}
+h3{font-size:1rem;font-weight:600;margin:0}
+p{margin:0}
+code{font-family:var(--mono);font-size:.85em;background:var(--code);padding:1px 5px;border-radius:4px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);border-bottom:1px solid var(--line);padding-block:12px}
+header.top .in{display:grid;gap:8px}
+.prog{display:flex;align-items:center;gap:10px;font-size:.82rem;color:var(--muted)}
+.prog span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+nav.ph{display:flex;gap:6px;overflow-x:auto}
+nav.ph a{flex:none;font-size:.8rem;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+nav.ph a:hover{color:var(--accent);border-color:var(--accent)}
+.sub{color:var(--muted);max-width:72ch}
+.callout{border-radius:6px;padding:12px 14px;background:var(--bad-soft);border:1px solid var(--bad);font-size:.92rem;max-width:72ch;margin-top:14px}
+section.phase{margin-top:32px;display:grid;gap:12px;scroll-margin-top:120px}
+.phead{display:grid;gap:2px}
+.phead .k{font-family:var(--mono);font-size:.75rem;color:var(--accent);text-transform:uppercase;letter-spacing:.08em}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.step.done{opacity:.62}
+.step input[type=checkbox]{width:18px;height:18px;margin-top:3px;accent-color:var(--accent);cursor:pointer}
+.step .body{display:grid;gap:8px;min-width:0}
+.step .t{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.step .t label{font-weight:600;cursor:pointer}
+.tag{font-size:.72rem;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.ok{color:var(--accent);border-color:var(--accent)}
+.tag.gate{color:var(--bad);border-color:var(--bad)}
+.tag.warn{color:var(--warn);border-color:var(--warn)}
+.why{color:var(--muted);font-size:.92rem}
+.opts{margin:0;padding-left:1.2em;font-size:.9rem;display:grid;gap:2px}
+.fail{background:var(--warn-soft);border-radius:4px;padding:6px 10px;color:var(--fg);font-size:.9rem}
+.obs{font-size:.85rem;color:var(--muted);font-style:italic}
+.code{position:relative;background:var(--code);border:1px solid var(--line);border-radius:4px}
+.code pre{margin:0;padding:10px 64px 10px 12px;overflow-x:auto;font-family:var(--mono);font-size:.8rem;line-height:1.5}
+.code button{position:absolute;top:6px;right:6px;font:inherit;font-size:.72rem;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:2px 8px;cursor:pointer}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-size:.75rem;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+td code{white-space:nowrap}
+details{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+summary{cursor:pointer;font-weight:500}
+details .code{margin-top:10px}
+.sync{font-size:.75rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top"><div class="in wrap">
+  <h1>Runbook migração do banco de pedidos</h1>
+  <div class="prog"><span id="pt">0 de 0 passos</span><div class="bar"><i id="pb"></i></div><span class="sync" id="sync">só neste navegador</span></div>
+  <nav class="ph" id="nav" aria-label="Fases"></nav>
+</div></header>
+
+<main class="wrap">
+  <p class="sub">Roteiro para migrar o banco de pedidos da Acme do PostgreSQL 14 para o 16, validado em staging com uma cópia anonimizada em 28/11. Nada foi aplicado em produção ainda.</p>
+  <div class="callout"><b>Escrita em produção só com aprovação explícita.</b> Cada passo marcado como Decisão precisa de aprovação antes. O primeiro gate é o passo A2.</div>
+
+  <div id="phases"></div>
+
+  <section class="phase" id="ref">
+    <div class="phead"><span class="k">Referência</span><h2>Valores que funcionaram</h2></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Item</th><th>Valor</th><th>Observação</th></tr></thead>
+      <tbody>
+        <tr><td>Memória do banco novo</td><td><code>16Gi</code></td><td>Com 8Gi o restore leva mais de 3 horas.</td></tr>
+        <tr><td>Timeout do job de exportação</td><td><code>300</code> min</td><td>Padrão de 30 marca ERROR no meio da exportação.</td></tr>
+        <tr><td>Pool de conexões da API</td><td><code>40</code></td><td>Acima disso o banco recusa conexões no pico.</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Configuração usada (corpo do POST)</summary><div class="code"><pre id="pjson">{
+  "engine": "postgres",
+  "version": "16.4",
+  "resources": { "memory": "16Gi" },
+  "env": { "APP_EXPORT_JOB_TIMEOUT_MINUTES": "300" },
+  "pool": { "max": 40 }
+}</pre><button type="button" data-copy="pjson">Copiar</button></div></details>
+  </section>
+</main>
+
+<script>
+(function(){
+  var PH = [
+    { id: 'A', name: 'Antes de tocar em prod', steps: [
+      { id: 'a1', t: 'Conferir espaço em disco', tag: 'ok', why: 'O restore precisa de 2× o tamanho atual do banco.', cmd: 'df -h /var/lib/postgresql', fail: 'Abaixo de 40% livre, parar e ampliar o volume antes.' },
+      { id: 'a2', t: 'Backup do banco', tag: 'gate', why: 'Primeiro gate: sem backup não seguimos.', cmd: 'pg_dump -U $POSTGRES_USER -Fc acme_orders > /backup/pre-pg16.dump', fail: 'Se o dump falhar, não seguir para a fase B.' }
+    ]},
+    { id: 'B', name: 'Infraestrutura', steps: [
+      { id: 'b1', t: 'Subir a instância PostgreSQL 16', tag: 'ok', why: 'A instância nova roda ao lado da antiga até a virada.', cmd: 'terraform apply -target=module.orders_db_v16', fail: 'Se o plano quiser recriar a instância antiga, cancelar e revisar o estado.' },
+      { id: 'b2', t: 'Aumentar o timeout do job de exportação', tag: 'warn', why: 'O backend marca como ERROR todo job em PROCESSING há mais de 30 minutos.', opts: ['Editar a variável no deploy da API', 'Ou passar no corpo do POST (ver Referência)'], cmd: 'APP_EXPORT_JOB_TIMEOUT_MINUTES=300', fail: 'Com o padrão de 30, as exportações grandes param no meio e o progresso se perde.', obs: 'Não verificado em prod: em staging a maior exportação levou 2h10.' }
+    ]},
+    { id: 'C', name: 'Ligar e acompanhar', steps: [
+      { id: 'c1', t: 'Apontar a API para o banco novo', tag: 'gate', why: 'Escreve em produção: precisa de aprovação explícita.', cmd: 'kubectl set env deploy/acme-api DATABASE_URL=$NEW_DATABASE_URL', fail: 'Rollback: mesmo comando com $OLD_DATABASE_URL.' },
+      { id: 'c2', t: 'Acompanhar pedidos por 1 hora', tag: 'warn', why: 'Os pedidos do horário de pico são o melhor teste de carga.', cmd: 'kubectl logs -f deploy/acme-api | grep -i "order created"', fail: 'Se a taxa de erro passar de 1%, voltar para o banco antigo.' }
+    ]}
+  ];
+  var TAGS = { ok: 'Verificado local', gate: 'Decisão', warn: 'Não verificado em prod' };
+  var KEY = 'runbook-acme-orders-pg16';
+  var state = {}, db = null;
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
+
+  var root = document.getElementById('phases'), nav = document.getElementById('nav');
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  PH.forEach(function(ph){
+    var a = document.createElement('a'); a.href = '#fase-' + ph.id; a.textContent = 'Fase ' + ph.id; nav.appendChild(a);
+    var sec = document.createElement('section'); sec.className = 'phase'; sec.id = 'fase-' + ph.id;
+    var html = '<div class="phead"><span class="k">Fase ' + ph.id + '</span><h2>' + esc(ph.name) + '</h2></div>';
+    ph.steps.forEach(function(s){
+      html += '<div class="step" id="st-' + s.id + '"><input type="checkbox" id="cb-' + s.id + '" data-id="' + s.id + '"><div class="body">' +
+        '<div class="t"><label for="cb-' + s.id + '">' + esc(s.t) + '</label><span class="tag ' + s.tag + '">' + TAGS[s.tag] + '</span></div>' +
+        '<p class="why">' + esc(s.why) + '</p>' +
+        (s.opts ? '<ul class="opts">' + s.opts.map(function(o){ return '<li>' + esc(o) + '</li>'; }).join('') + '</ul>' : '') +
+        '<div class="code"><pre id="c-' + s.id + '">' + esc(s.cmd) + '</pre><button type="button" data-copy="c-' + s.id + '">Copiar</button></div>' +
+        '<p class="fail"><b>Se der errado:</b> ' + esc(s.fail) + '</p>' +
+        (s.obs ? '<p class="obs">' + esc(s.obs) + '</p>' : '') +
+        '</div></div>';
+    });
+    sec.innerHTML = html; root.appendChild(sec);
+  });
+  var aRef = document.createElement('a'); aRef.href = '#ref'; aRef.textContent = 'Referência'; nav.appendChild(aRef);
+
+  var total = PH.reduce(function(n, p){ return n + p.steps.length; }, 0);
+  function render(){
+    var done = 0;
+    document.querySelectorAll('.step input[type=checkbox]').forEach(function(cb){
+      var on = !!state[cb.dataset.id]; cb.checked = on;
+      document.getElementById('st-' + cb.dataset.id).classList.toggle('done', on);
+      if (on) done++;
+    });
+    document.getElementById('pt').textContent = done + ' de ' + total + ' passos';
+    document.getElementById('pb').style.width = (total ? done / total * 100 : 0) + '%';
+  }
+  document.addEventListener('change', function(e){
+    var cb = e.target; if (!cb.matches || !cb.matches('.step input[type=checkbox]')) return;
+    if (cb.checked) state[cb.dataset.id] = true; else delete state[cb.dataset.id];
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) {}
+    if (db) { try { db.collection('steps').doc(cb.dataset.id).set({ done: cb.checked }); } catch (err) {} }
+    render();
+  });
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-copy]'); if (!b) return;
+    var text = document.getElementById(b.dataset.copy).textContent;
+    function ok(){ var old = b.textContent; b.textContent = 'Copiado'; setTimeout(function(){ b.textContent = old; }, 1200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, function(){});
+  });
+  render();
+
+  if (window.claude && window.claude.use) {
+    window.claude.use('db').then(function(d){
+      if (!d) return; db = d;
+      document.getElementById('sync').textContent = 'compartilhado';
+      d.collection('steps').onSnapshot(function(snap){
+        var next = {};
+        snap.docs.forEach(function(doc){ var v = doc.data(); if (v && v.done) next[doc.id] = true; });
+        state = next; render();
+      });
+    }).catch(function(){});
+  }
+})();
+</script>
+</body>
+</html>
