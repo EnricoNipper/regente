@@ -91,12 +91,34 @@ pasta `.maestri` do Maestri.
 
 ## Fluxos fixos
 
-YAML em `~/.config/regente/fluxos/`. O exemplo `oficina.yaml` (criado na primeira
-vez) faz o que o `montar-predio.sh` faz para a Oficina:
+YAML em `~/.config/regente/fluxos/`. Dois exemplos são criados na primeira vez:
+
+- `oficina.yaml`: Executor fixado no foco, Revisor e um shell numa pasta de tarefa.
+- `feature.yaml`: uma feature do começo ao fim com as skills do Matt Pocock
+  (`claude plugins install mattpocock-skills`). O Planejar alinha e fatia
+  (`grill-with-docs`, `to-spec`, `to-tickets`), o Implementar faz um ticket por vez
+  com `implement` e `tdd`, e o Revisar usa `code-review`.
 
 ```bash
-regente flow run oficina --task_dir ~/pixforce/platapix/worktrees/tm-800/backend
+regente flow run feature --task_dir ~/projetos/app
 ```
+
+## Agentes, skills e templates de artefatos
+
+A barra lateral mostra, para o andar atual:
+
+- **Fluxo de trabalho**: as etapas das skills do Matt na ordem (alinhar,
+  especificar, fatiar, implementar, testar, revisar, depurar, arquitetura, passar a
+  vez). Clicar digita o comando no terminal em foco, sem Enter.
+- **Agentes**: os subagentes do Claude (`.claude/agents`) do projeto e os globais.
+- **Skills**: as dos plugins do Claude ligados (só leitura), as do projeto e as
+  globais. Uma skill do projeto que também vem de um plugin aparece como
+  "duplicada".
+- **Templates de artefatos**: arquivos em `~/.config/regente/templates/`, cada um
+  com um `.md` (quando usar, estrutura, visual, componentes e um prompt) e um
+  `.html` de exemplo. Clicar pede ao agente em foco um artefato com o template. Em
+  Ajustes › Templates, a aba Prévia mostra o exemplo. Seis templates genéricos
+  (pasta `templates/` deste repositório) são instalados na primeira vez.
 
 ## Desenvolver
 
