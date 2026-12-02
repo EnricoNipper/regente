@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Regente · Protótipo visual</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="topbar glass">
+      <div class="brand"><span class="brand-eyes"><i></i><i></i></span><strong>REGENTE</strong><span class="prototype">PROTÓTIPO</span></div>
+      <nav class="view-switch" aria-label="Modo de visualização">
+        <button data-mode="canvas" title="Canvas (1)">Canvas</button>
+        <button data-mode="mosaico" class="active" title="Mosaico (2)">Mosaico</button>
+        <button data-mode="colmeia" title="Colmeia (3)">Colmeia</button>
+      </nav>
+      <div class="top-actions">
+        <span class="clock mono">QUA 18 NOV · 20:26</span>
+        <button class="icon-button" id="commandButton" title="Comandos (Ctrl+K)">⌘</button>
+        <button class="avatar" id="settingsButton" title="Configurações">EN</button>
+      </div>
+    </header>
+
+    <aside class="sidebar glass">
+      <div class="workspace-mark">PX</div>
+      <button class="floor active"><span>⌂</span><b>Ateliê</b><small>6</small></button>
+      <button class="floor"><span>◇</span><b>Oficina</b><small>3</small></button>
+      <button class="floor"><span>▣</span><b>Máquinas</b><small>1</small></button>
+      <button class="floor"><span>☁</span><b>Cobertura</b><small>1</small></button>
+      <span class="sidebar-spacer"></span>
+      <button class="floor"><span>+</span><b>Novo andar</b></button>
+    </aside>
+
+    <section class="workspace">
+      <header class="workspace-head">
+        <div><div class="eyebrow">PIXFORCE / ATELIÊ</div><h1 id="modeTitle">Mosaico</h1></div>
+        <div class="workspace-tools">
+          <div class="segmented" id="areaPresets">
+            <button class="active" data-preset="focus">Foco 60/40</button>
+            <button data-preset="all">Todos</button>
+          </div>
+          <button class="pill" id="newTerminal">＋ Terminal</button>
+        </div>
+      </header>
+
+      <div class="stage mode-mosaico" id="stage" aria-live="polite">
+        <div class="canvas-grid"></div>
+        <div class="connection-layer" id="connections"></div>
+
+        <article class="terminal executor pinned" data-id="executor" data-color="orange">
+          <div class="term-chrome"><span class="term-status working"></span><strong>Executor · TM-800</strong><span class="role">DEV SENIOR · 08:42</span><button class="more">•••</button></div>
+          <div class="term-body mono"><p><i>$</i> claude --model opus --effort max</p><p class="muted">╭────────────────────────────────────────╮</p><p><b>● Claude Code</b> · Implementando filtros em lote</p><p class="muted">Lendo tenant-user.service.ts...</p><p><span class="green">✦</span> Editando <em>bulk-update-users.dto.ts</em></p><p class="diff">+ status?: UserStatus</p><p class="diff">+ selectedIds: string[]</p><p class="muted">Executando testes direcionados...</p><p><i>$</i> npm test -- tenant-user <span class="cursor"></span></p></div>
+          <footer><span>▣ 4 arquivos</span><span class="green">● EDITANDO</span><button class="pin active">⌖ Área 1</button></footer>
+        </article>
+
+        <article class="terminal reviewer" data-id="reviewer" data-color="purple">
+          <div class="term-chrome"><span class="term-status working"></span><strong>Revisor</strong><span class="role">REVIEW · 03:18</span><button class="more">•••</button></div>
+          <div class="term-body mono"><p><i>$</i> git diff --stat</p><p>3 files changed, 84 insertions(+)</p><p class="muted">Verificando null-safety e exceções...</p><p><span class="green">✓</span> DTO validado</p><p><span class="amber">!</span> 1 sugestão em service.ts</p></div>
+          <footer><span>↗ Executor</span><span class="green">● REVISANDO</span></footer>
+        </article>
+
+        <article class="terminal architect" data-id="architect" data-color="blue">
+          <div class="term-chrome"><span class="term-status idle"></span><strong>Arquiteto</strong><span class="role">PLANO · 14:02</span><button class="more">•••</button></div>
+          <div class="term-body mono"><p><i>$</i> maestri ask "Fatiador"</p><p class="muted">PRD enviado. Aguardando plano...</p><p><span class="blue">◆</span> 3 decisões registradas</p></div>
+          <footer><span>⌁ 3 conexões</span><span>○ OCIOSO</span></footer>
+        </article>
+
+        <article class="terminal tests attention" data-id="tests" data-color="amber">
+          <div class="term-chrome"><span class="term-status attention"></span><strong>Testes</strong><span class="role">PRECISA DE VOCÊ</span><button class="more">•••</button></div>
+          <div class="term-body mono"><p><i>$</i> npm test -- --run</p><p class="green">✓ 47 passaram</p><p class="red">✕ 1 falhou</p><p class="muted">Deseja atualizar o snapshot?</p><p><b>[ Permitir ]  [ Negar ]</b></p></div>
+          <footer><span>⚠ PERMISSÃO</span><span class="amber">● ATENÇÃO</span></footer>
+        </article>
+
+        <article class="terminal designer" data-id="designer" data-color="pink">
+          <div class="term-chrome"><span class="term-status working"></span><strong>Designer</strong><span class="role">UI · 06:11</span><button class="more">•••</button></div>
+          <div class="term-body mono"><p><i>$</i> analisando fluxo de telas</p><p>Estados: vazio · carregando · erro</p><p class="muted">Gerando artefato HTML...</p></div>
+          <footer><span>◇ protótipo</span><span class="green">● CRIANDO</span></footer>
+        </article>
+
+        <article class="terminal docs" data-id="docs" data-color="green">
+          <div class="term-chrome"><span class="term-status idle"></span><strong>Quill · Docs</strong><span class="role">DOCS · 01:54</span><button class="more">•••</button></div>
+          <div class="term-body mono"><p><i>$</i> git diff -- docs/</p><p class="muted">Aguardando fechamento da tarefa.</p></div>
+          <footer><span>▤ 1 nota</span><span>○ AGUARDANDO</span></footer>
+        </article>
+      </div>
+
+      <footer class="statusbar glass">
+        <span><i class="live-dot"></i> 4 trabalhando</span><span class="amber">● 1 precisa de você</span><span id="layoutInfo">6 terminais · área útil 438 × 102</span><span class="hint">1 Canvas · 2 Mosaico · 3 Colmeia · Ctrl+K Comandos</span>
+      </footer>
+    </section>
+  </main>
+
+  <dialog id="terminalDialog" class="modal glass">
+    <form method="dialog">
+      <header><div><div class="eyebrow">NOVO NO ATELIÊ</div><h2>Criar terminal</h2></div><button class="close" value="cancel">×</button></header>
+      <div class="form-grid">
+        <label>Nome<input value="Sentinel · QA"></label>
+        <label>Agente<select><option>Claude Code · Opus</option><option>Codex</option><option>Kiro CLI</option><option>Shell</option></select></label>
+        <label>Responsabilidade<select><option>Sentinel</option><option>Executor</option><option>Revisor</option><option>Sem role</option></select></label>
+        <label>Diretório<input value="~/pixforce/platapix/frontend-playwright-tests-data-streaming-platform"></label>
+      </div>
+      <section class="size-section"><span class="label">TAMANHO NO MOSAICO</span><div class="size-list"><button type="button" class="size active"><i class="grid-icon one"></i>1 × 1</button><button type="button" class="size"><i class="grid-icon two"></i>2 × 1</button><button type="button" class="size"><i class="grid-icon four"></i>2 × 2</button></div></section>
+      <section class="size-section"><span class="label">TAMANHO NA COLMEIA</span><div class="size-list"><button type="button" class="size active"><i class="hex-icon">▢</i>Compacto</button><button type="button" class="size"><i class="hex-icon">▢</i>Normal</button><button type="button" class="size"><i class="hex-icon">▢</i>Foco</button></div></section>
+      <label class="check"><input type="checkbox"> Fixar na Área 1 ao criar</label>
+      <footer><button class="ghost" value="cancel">Cancelar</button><button class="primary" id="createConfirm" value="default">Criar terminal</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="settings-modal glass">
+    <div class="settings-shell">
+      <aside class="settings-nav"><header><span class="brand-eyes small"><i></i><i></i></span><div><b>Configurações</b><small>REGENTE</small></div></header><button class="active" data-setting="agents">◉ Agentes <span>4</span></button><button data-setting="roles">◇ Roles <span>8</span></button><button data-setting="skills">✦ Skills <span>11</span></button><button data-setting="subagents">⌁ Subagentes <span>9</span></button><button data-setting="flows">▶ Fluxos <span>3</span></button><button data-setting="shortcuts">⌘ Atalhos</button><div class="settings-foot">Arquivos locais<br><code>~/.config/regente</code></div></aside>
+      <section class="settings-content">
+        <header><div><div class="eyebrow">CONFIGURAÇÕES / AGENTES</div><h2>Agentes</h2><p>Presets usados ao criar um terminal ou recrutar uma equipe.</p></div><button class="close" id="settingsClose">×</button></header>
+        <div class="settings-body"><div class="item-list"><button class="agent-item active"><span class="agent-logo claude">C</span><span><b>Claude Code · Opus</b><small>claude --model opus</small></span><i class="live-dot"></i></button><button class="agent-item"><span class="agent-logo codex">◌</span><span><b>Codex</b><small>codex</small></span></button><button class="agent-item"><span class="agent-logo kiro">K</span><span><b>Kiro CLI</b><small>kiro-cli</small></span></button><button class="agent-item"><span class="agent-logo shell">$</span><span><b>Shell</b><small>/bin/bash</small></span></button><button class="add-item">＋ Novo agente</button></div>
+          <div class="editor-panel"><div class="editor-title"><span class="agent-logo claude">C</span><div><b>Claude Code · Opus</b><small>Usado por 5 terminais</small></div><button class="danger">Excluir</button></div><label>Nome<input value="Claude Code · Opus"></label><label>Comando<input class="mono" value="claude --model opus --effort max"></label><div class="two-cols"><label>Cor do vidro<span class="color-input"><i></i><input value="#F2A77F"></span></label><label>Diretório padrão<input value="Diretório do workspace"></label></div><label class="check"><input type="checkbox" checked> Disponível para o Maestro recrutar</label><label class="check"><input type="checkbox"> Iniciar como Maestro</label><div class="file-note">A tela grava o arquivo original e cria uma cópia anterior em <code>~/.config/regente/backup/</code>.</div><footer><span class="saved">✓ Salvo há 2 min</span><button class="primary">Salvar alterações</button></footer></div>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast">Terminal criado e encaixado</div>
+</body>
+</html>
