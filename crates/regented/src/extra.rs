@@ -593,6 +593,7 @@ fn roots(d: &Daemon) -> Vec<(String, String, PathBuf)> {
         ("skills".to_string(), "global · Kiro".to_string(), home.join(".kiro/skills")),
         ("subagents".to_string(), "global · Claude".to_string(), home.join(".claude/agents")),
         ("flows".to_string(), "Regente".to_string(), paths::flows_dir()),
+        ("templates".to_string(), "Regente".to_string(), paths::templates_dir()),
     ];
     let mut dirs: Vec<(String, PathBuf)> = Vec::new();
     for w in &d.state.workspaces {
@@ -611,6 +612,80 @@ fn roots(d: &Daemon) -> Vec<(String, String, PathBuf)> {
         out.push(("subagents".into(), label, dir.join(".claude/agents")));
     }
     out
+}
+
+/// Uma skill ou um subagente que vem de um plugin do Claude Code (só leitura).
+struct PluginEntry {
+    plugin: String,
+    main: PathBuf,
+    dir: PathBuf,
+}
+
+/// Plugins do Claude Code ligados em `~/.claude/settings.json`, com as skills e os
+/// subagentes de cada um (pelo manifesto `.claude-plugin/plugin.json`, ou pelas
+/// pastas `skills/*/SKILL.md` e `agents/*.md` quando o manifesto não lista).
+fn plugin_entries(kind: &str) -> Vec<PluginEntry> {
+    let home = paths::home_dir();
+    let read_json = |p: PathBuf| std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
+    let enabled = read_json(home.join(".claude/settings.json")).and_then(|s| s.get("enabledPlugins").cloned()).unwrap_or(Value::Null);
+    let Some(installed) = read_json(home.join(".claude/plugins/installed_plugins.json")) else { return Vec::new() };
+    let field = if kind == "skills" { "skills" } else { "agents" };
+    let mut out = Vec::new();
+    let mut seen: Vec<PathBuf> = Vec::new();
+    for (key, entries) in installed.get("plugins").and_then(Value::as_object).into_iter().flatten() {
+        if enabled.get(key).and_then(Value::as_bool) != Some(true) {
+            continue;
+        }
+        let plugin = key.split('@').next().unwrap_or(key).to_string();
+        for e in entries.as_array().into_iter().flatten() {
+            let Some(install) = e.get("installPath").and_then(Value::as_str).map(PathBuf::from) else { continue };
+            // a instalação do usuário vale em qualquer pasta; as de projeto repetem a mesma
+            if e.get("scope").and_then(Value::as_str) != Some("user") || seen.contains(&install) || !install.is_dir() {
+                continue;
+            }
+            seen.push(install.clone());
+            let manifest = read_json(install.join(".claude-plugin/plugin.json")).unwrap_or(Value::Null);
+            let listed: Option<Vec<PathBuf>> = manifest
+                .get(field)
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(|s| install.join(s.trim_start_matches("./"))).collect());
+            let mut found: Vec<PathBuf> = match listed {
+                Some(l) => l,
+                None => std::fs::read_dir(install.join(field)).map(|rd| rd.filter_map(|x| x.ok().map(|x| x.path())).collect()).unwrap_or_default(),
+            };
+            found.sort();
+            for p in found {
+                let (main, dir) = if kind == "skills" {
+                    (p.join("SKILL.md"), p.clone())
+                } else {
+                    (p.clone(), p.parent().map(Path::to_path_buf).unwrap_or_default())
+                };
+                let is_md = main.extension().map(|x| x == "md").unwrap_or(false);
+                if main.is_file() && is_md {
+                    out.push(PluginEntry { plugin: plugin.clone(), main, dir });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Caminho real de um arquivo de plugin (skill ou subagente), se for um.
+fn plugin_file(path: &Path) -> Option<PathBuf> {
+    let real = path.canonicalize().ok()?;
+    if !real.is_file() {
+        return None;
+    }
+    for kind in ["skills", "subagents"] {
+        for e in plugin_entries(kind) {
+            let dir = e.dir.canonicalize().unwrap_or(e.dir.clone());
+            let hit = if kind == "skills" { real.starts_with(&dir) } else { e.main.canonicalize().ok().as_ref() == Some(&real) };
+            if hit {
+                return Some(real);
+            }
+        }
+    }
+    None
 }
 
 fn allowed(d: &Daemon, path: &Path) -> Result<PathBuf, String> {
@@ -664,7 +739,17 @@ pub fn cfg(ctx: &Ctx, p: &Value) -> Result<Value, String> {
                 if k != kind || !root.is_dir() {
                     continue;
                 }
+                // a pasta de templates é do Regente: cria na primeira vez
+                if k == "templates" {
+                    let _ = std::fs::create_dir_all(&root);
+                }
                 let Ok(rd) = std::fs::read_dir(&root) else { continue };
+                // pasta do projeto (quando a raiz é <projeto>/.claude/skills etc.)
+                let base: Option<String> = if scope.starts_with("global") || scope == "Regente" {
+                    None
+                } else {
+                    root.parent().and_then(Path::parent).map(|b| b.display().to_string())
+                };
                 let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
                 entries.sort();
                 for e in entries {
@@ -677,7 +762,7 @@ pub fn cfg(ctx: &Ctx, p: &Value) -> Result<Value, String> {
                             fl.sort_by_key(|f| (!f.ends_with("SKILL.md"), f.clone()));
                             (main, fl)
                         }
-                        "subagents" if e.extension().map(|x| x == "md").unwrap_or(false) => (e.clone(), vec![e.display().to_string()]),
+                        "subagents" | "templates" if e.extension().map(|x| x == "md").unwrap_or(false) => (e.clone(), vec![e.display().to_string()]),
                         "flows" if matches!(e.extension().and_then(|x| x.to_str()), Some("yaml") | Some("yml")) => (e.clone(), vec![e.display().to_string()]),
                         _ => continue,
                     };
@@ -694,6 +779,36 @@ pub fn cfg(ctx: &Ctx, p: &Value) -> Result<Value, String> {
                         "scope": scope,
                         "description": fm.get("description").cloned().unwrap_or_default(),
                         "files": files_list,
+                        "base": base,
+                        "meta": fm,
+                    }));
+                }
+            }
+            if kind == "skills" || kind == "subagents" {
+                for e in plugin_entries(&kind) {
+                    let content = std::fs::read_to_string(&e.main).unwrap_or_default();
+                    let fm = frontmatter(&content);
+                    let stem = if kind == "skills" { e.dir.file_name() } else { e.main.file_stem() };
+                    let fallback = stem.map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                    let name = fm.get("name").cloned().unwrap_or(fallback);
+                    let mut fl: Vec<String> = if kind == "skills" {
+                        std::fs::read_dir(&e.dir)
+                            .map(|rd| rd.filter_map(|x| x.ok()).filter(|x| x.path().is_file()).map(|x| x.path().display().to_string()).collect())
+                            .unwrap_or_default()
+                    } else {
+                        vec![e.main.display().to_string()]
+                    };
+                    fl.sort_by_key(|f| (!f.ends_with("SKILL.md"), f.clone()));
+                    items.push(json!({
+                        "name": name,
+                        "path": e.main.display().to_string(),
+                        "dir": e.dir.display().to_string(),
+                        "scope": format!("plugin · {}", e.plugin),
+                        "plugin": e.plugin,
+                        "readonly": true,
+                        "description": fm.get("description").cloned().unwrap_or_default(),
+                        "files": fl,
+                        "base": Value::Null,
                     }));
                 }
             }
@@ -701,7 +816,12 @@ pub fn cfg(ctx: &Ctx, p: &Value) -> Result<Value, String> {
             Ok(json!({ "items": items, "roots": roots_list }))
         }
         "read" => {
-            let path = allowed(&d, &PathBuf::from(req(p, "path")?))?;
+            let asked = PathBuf::from(req(p, "path")?);
+            // arquivos de plugin: só leitura
+            let path = match allowed(&d, &asked) {
+                Ok(found) => found,
+                Err(e) => plugin_file(&asked).ok_or(e)?,
+            };
             let info = files::read(&path)?;
             Ok(json!({ "path": info.path, "content": info.content, "mtime": info.mtime }))
         }

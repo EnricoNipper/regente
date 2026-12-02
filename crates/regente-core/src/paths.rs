@@ -61,6 +61,11 @@ pub fn flows_dir() -> PathBuf {
     config_dir().join("fluxos")
 }
 
+/// Templates de artefatos (um `.md` por template).
+pub fn templates_dir() -> PathBuf {
+    config_dir().join("templates")
+}
+
 pub fn backup_dir() -> PathBuf {
     config_dir().join("backup")
 }

@@ -11,6 +11,7 @@
     ['skills', 'Skills', '#BF5AF2', '✦'],
     ['subagents', 'Subagentes', '#40C8E0', '⌁'],
     ['flows', 'Fluxos', '#30D158', '▶'],
+    ['templates', 'Templates', '#FFD60A', '▣'],
     ['layout', 'Layout', '#FF375F', '▦'],
     ['shortcuts', 'Atalhos', '#8E8E93', '⌘'],
     ['appearance', 'Aparência', '#0A84FF', '◐'],
@@ -24,7 +25,7 @@
   };
 
   let entry = null, section = 'agents', selected = null, dirty = false, capturing = null;
-  let cache = { skills: null, subagents: null, flows: null };
+  let cache = { skills: null, subagents: null, flows: null, templates: null };
   let nav, main;
 
   function isOpen() { return !!entry; }
@@ -36,11 +37,11 @@
     return ok;
   }
 
-  function open(sec) {
+  function open(sec, path) {
     const { h, sheet, closeLayer } = R();
-    if (entry) { go(sec || section); return; }
+    if (entry) { go(sec || section, path); return; }
     section = sec || section;
-    selected = null;
+    selected = path ? { path, file: path } : null;
     dirty = false;
     nav = h('nav', { class: 'set-nav' });
     main = h('div', { class: 'set-main' });
@@ -55,18 +56,18 @@
     drawSection();
   }
 
-  async function go(sec) {
-    if (sec === section) return;
+  async function go(sec, path) {
+    if (sec === section && !path) return;
     if (!(await guard())) return;
     section = sec;
-    selected = null;
+    selected = path ? { path, file: path } : null;
     drawNav();
     drawSection();
   }
 
   function drawNav() {
     const { h, S } = R();
-    const counts = { agents: S.state.presets.length, roles: S.state.roles.length, skills: cache.skills?.length, subagents: cache.subagents?.length, flows: cache.flows?.length };
+    const counts = { agents: S.state.presets.length, roles: S.state.roles.length, skills: cache.skills?.length, subagents: cache.subagents?.length, flows: cache.flows?.length, templates: cache.templates?.length };
     nav.replaceChildren(...SECTIONS.map(([id, label, color, icon]) => h('button', { class: 'nav-item' + (id === section ? ' on' : ''), onclick: () => go(id) },
       h('span', { class: 'nav-icon', style: { background: color } }, icon), h('span', {}, label), counts[id] != null && h('span', { class: 'count' }, counts[id]))));
   }
@@ -79,7 +80,7 @@
 
   function drawSection() {
     main.className = 'set-main';
-    ({ agents, roles, layout, skills: () => files('skills'), subagents: () => files('subagents'), flows: () => files('flows'), shortcuts, appearance, about })[section]();
+    ({ agents, roles, layout, skills: () => files('skills'), subagents: () => files('subagents'), flows: () => files('flows'), templates: () => files('templates'), shortcuts, appearance, about })[section]();
   }
 
   const listPane = () => R().h('div', { class: 'set-list' });
@@ -212,6 +213,7 @@
   const TEMPLATES = {
     skills: name => `---\nname: ${name}\ndescription: Quando usar esta skill, em uma frase.\n---\n\n# ${name}\n\nPassos e regras da skill.\n`,
     subagents: name => `---\nname: ${name}\ndescription: Quando delegar para este subagente.\n---\n\nVocê é ${name}. Descreva aqui o papel, as ferramentas e as regras.\n`,
+    templates: name => `---\nname: ${name}\ndescription: Quando usar este template, em uma frase.\ncor: "#0B7285"\n---\n\n## Quando usar\n\n## Estrutura\n\n## Visual\n\n## Componentes\n\n## Prompt\n\nCrie um artefato seguindo este template sobre <assunto>.\n`,
     flows: name => `# Fluxo fixo: monta um andar de uma vez.\nnome: ${name}\ndescricao: O que este fluxo monta\nparametros: [task_dir]\nandar: ${name}\nmodo: mosaico\nareas: foco-esquerda\nreaproveitar: true\nterminais:\n  - nome: "Agente · {{task}}"\n    preset: Claude Code\n    dir: "{{task_dir}}"\n    fixar: 1\n    tamanho: { mosaico: 2x2, colmeia: foco }\n  - nome: "Shell · {{task}}"\n    preset: Shell\n    dir: "{{task_dir}}"\n    tamanho: { mosaico: 1x1, colmeia: compacto }\n`,
   };
   const slug = s => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -228,7 +230,7 @@
     if (section !== kind) return;
     const items = data.items;
     if (!selected || !items.find(i => i.path === selected.path)) selected = items[0] ? { path: items[0].path, file: items[0].path } : null;
-    const color = kind === 'skills' ? '#BF5AF2' : kind === 'subagents' ? '#40C8E0' : '#30D158';
+    const color = { skills: '#BF5AF2', subagents: '#40C8E0', templates: '#FFD60A' }[kind] || '#30D158';
     const scopes = [...new Set(items.map(i => i.scope))];
     list.replaceChildren();
     for (const sc of scopes) {
@@ -238,9 +240,10 @@
           async () => { if (await guard()) { selected = { path: it.path, file: it.path }; files(kind); } }));
       }
     }
-    if (!items.length) list.append(h('div', { class: 'flow-empty' }, kind === 'skills' ? 'Nenhuma skill encontrada' : kind === 'subagents' ? 'Nenhum subagente encontrado' : 'Nenhum fluxo'));
-    list.append(h('button', { class: 'add', onclick: () => createFile(kind, data.roots) }, kind === 'skills' ? '＋ Nova skill' : kind === 'subagents' ? '＋ Novo subagente' : '＋ Novo fluxo'));
+    if (!items.length) list.append(h('div', { class: 'flow-empty' }, { skills: 'Nenhuma skill encontrada', subagents: 'Nenhum subagente encontrado', templates: 'Nenhum template' }[kind] || 'Nenhum fluxo'));
+    list.append(h('button', { class: 'add', onclick: () => createFile(kind, data.roots) }, { skills: '＋ Nova skill', subagents: '＋ Novo subagente', templates: '＋ Novo template' }[kind] || '＋ Novo fluxo'));
     const it = selected && items.find(i => i.path === selected.path);
+    requestAnimationFrame(() => list.querySelector('.li.on')?.scrollIntoView({ block: 'nearest' }));
     if (!it) { detail.append(empty('Nada selecionado.')); return; }
     fileEditor(kind, it, detail, color);
   }
@@ -248,7 +251,7 @@
   async function createFile(kind, roots) {
     const { menu, promptBox, toast } = R();
     const ask = async root => {
-      const n = await promptBox(kind === 'flows' ? 'Novo fluxo' : kind === 'skills' ? 'Nova skill' : 'Novo subagente', root ? `Em ${root.path}` : null, '', 'Criar');
+      const n = await promptBox({ flows: 'Novo fluxo', skills: 'Nova skill', templates: 'Novo template' }[kind] || 'Novo subagente', root ? `Em ${root.path}` : null, '', 'Criar');
       if (!n || !slug(n)) return;
       try {
         if (kind === 'flows') {
@@ -264,6 +267,7 @@
       } catch (e) { toast(e.message, true); }
     };
     if (kind === 'flows') return ask(null);
+    if (kind === 'templates') return ask(roots[0]);
     menu([{ title: 'Onde criar' }, ...roots.map(r => ({ icon: r.exists ? '▤' : '＋', label: r.scope, right: r.exists ? '' : 'nova pasta', action: () => ask(r) }))], document.querySelector('.set-list .add'));
   }
 
@@ -281,6 +285,11 @@
     let info;
     try { info = await R().rpc('cfg', { action: 'read', path: file }); } catch (e) { ta.value = ''; note.textContent = e.message; note.className = 'warn-note'; }
     if (info) { ta.value = info.content; }
+    if (it.readonly) {
+      ta.readOnly = true;
+      detail.append(h('div', { class: 'detail-actions' }, h('span', { class: 'spacer' }), h('span', { class: 'saved-note' }, `Só leitura: vem do plugin ${it.plugin} do Claude Code e é atualizado por ele.`)));
+      return;
+    }
     let mtime = info ? info.mtime : 0;
     const save = async (force) => {
       try {

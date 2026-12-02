@@ -108,6 +108,7 @@
       const snap = await rpc('subscribe', { ui: !!window.ipc });
       applySnapshot(snap);
       loadFlows();
+      loadKit();
       handleStart();
     } catch (e) { toast('não consegui falar com o daemon: ' + e.message, true); }
   }
@@ -488,6 +489,7 @@
   }
 
   function renderSidebar(w, f) {
+    if (S.kit && S.kit.floor !== f.id) renderKit();
     $('#wsName').textContent = w.name;
     $('#wsDir').textContent = w.dir;
     $('#wsIcon').textContent = (w.name || '?').trim().charAt(0).toUpperCase();
@@ -517,6 +519,103 @@
   }
   async function loadFlows() {
     try { const r = await rpc('flow', { action: 'list' }); S.flows = r.items || []; renderFlows(); } catch {}
+  }
+
+  // ---------- agentes, skills e templates de artefatos (barra lateral) ----------
+  // Fluxo de trabalho das skills do Matt Pocock (plugin mattpocock-skills), na ordem.
+  const WORKFLOW = [
+    ['Alinhar', 'grill-with-docs', 'Entrevista até o plano ficar claro; cria o CONTEXT.md e as ADRs'],
+    ['Especificar', 'to-spec', 'Transforma a conversa numa spec no issue tracker'],
+    ['Fatiar', 'to-tickets', 'Quebra a spec em tickets pequenos, com dependências'],
+    ['Trabalho grande', 'wayfinder', 'Mais que uma sessão: mapa de tickets de decisão'],
+    ['Implementar', 'implement', 'Implementa a partir da spec ou dos tickets'],
+    ['Testar antes', 'tdd', 'Red-green-refactor: teste falhando, depois o código'],
+    ['Revisar', 'code-review', 'Revisa o diff contra os padrões do repo e a spec'],
+    ['Depurar', 'diagnosing-bugs', 'Loop de diagnóstico para bugs difíceis e lentidão'],
+    ['Arquitetura', 'improve-codebase-architecture', 'A cada poucos dias: acha módulos para aprofundar'],
+    ['Passar a vez', 'handoff', 'Resume a conversa para outro agente continuar'],
+    ['1ª vez no repo', 'setup-matt-pocock-skills', 'Configura issue tracker, labels e pasta de docs'],
+  ];
+  S.kit = { skills: [], subagents: [], templates: [], floor: null };
+  async function loadKit() {
+    const get = async kind => { try { return (await rpc('cfg', { action: 'list', kind })).items || []; } catch { return []; } };
+    const [skills, subagents, templates] = await Promise.all([get('skills'), get('subagents'), get('templates')]);
+    Object.assign(S.kit, { skills, subagents, templates });
+    renderKit();
+  }
+  // pasta do projeto de um item (o rótulo do escopo é "workspace · ~/pasta")
+  const kitDir = it => (it.scope || '').split(' · ').slice(1).join(' · ');
+  const kitScopeOk = (it, f) => {
+    if (it.plugin || /^global/.test(it.scope || '') || it.scope === 'Regente') return true;
+    const d = kitDir(it);
+    return [f.term_dir, f.dir, ws()?.dir].filter(Boolean).includes(d);
+  };
+  function insertInFocused(text) {
+    const v = S.focused && views.get(S.focused);
+    if (!v) { toast('Clique num terminal primeiro: o texto vai para o terminal em foco'); return; }
+    v.send(enc.encode(text));
+    v.focus();
+    toast(`Digitado em ${v.t.name} (sem Enter)`);
+  }
+  const skillCall = it => it.plugin ? `/${it.plugin}:${it.name} ` : `/${it.name} `;
+  function kitItem({ icon, color, label, tag, dup, off, title, onclick, open }) {
+    const el = h('button', { class: 'kit-item' + (off ? ' off' : ''), title, onclick },
+      h('i', {}, icon), h('span', {}, label), tag && h('em', { class: dup ? 'dup' : '' }, tag),
+      open && h('span', { class: 'kit-open', title: 'Abrir o arquivo', onclick: e => { e.stopPropagation(); open(); } }, '↗'));
+    if (color) el.style.setProperty('--kc', hexRgb(color));
+    return el;
+  }
+  function kitGroup(id, label, items) {
+    const key = 'regente.kit.' + id;
+    const d = h('details', { class: 'kit-group' }, h('summary', {}, label, h('small', {}, items.length)), ...items);
+    d.open = localStorage.getItem(key) !== '0';
+    d.addEventListener('toggle', () => localStorage.setItem(key, d.open ? '1' : '0'));
+    return d;
+  }
+  function renderKit() {
+    const f = floor();
+    if (!f) return;
+    S.kit.floor = f.id;
+    const skills = S.kit.skills.filter(it => kitScopeOk(it, f));
+    const agents = S.kit.subagents.filter(it => kitScopeOk(it, f));
+    const pluginNames = new Set(skills.filter(it => it.plugin).map(it => it.name));
+    const openIn = (sec, it) => () => window.RegSettings.open(sec, it.path);
+    const flow = WORKFLOW.map(([step, name, desc]) => {
+      const it = skills.find(s => s.name === name && s.plugin) || skills.find(s => s.name === name);
+      return kitItem({
+        icon: '✦', color: '#BF5AF2', label: step, tag: name, off: !it,
+        title: it ? `${desc}\nClique para digitar ${skillCall(it).trim()} no terminal em foco` : `${desc}\nNão instalada: rode \`claude plugins install mattpocock-skills\``,
+        onclick: () => it ? insertInFocused(skillCall(it)) : toast('Skill não instalada. No terminal: claude plugins install mattpocock-skills'),
+        open: it && openIn('skills', it),
+      });
+    });
+    const agentItems = agents.map(it => kitItem({
+      icon: (it.name[0] || '?').toUpperCase(), color: '#40C8E0', label: it.name, tag: it.plugin ? 'plugin' : kitDir(it) ? 'projeto' : 'global',
+      title: `${it.description || it.name}\nClique para pedir ao agente em foco que use este subagente`,
+      onclick: () => insertInFocused(`Use o subagente ${it.name} para `), open: openIn('subagents', it),
+    }));
+    const bySource = it => (it.plugin ? 0 : kitDir(it) ? 1 : 2);
+    const skillItems = skills.slice().sort((a, b) => bySource(a) - bySource(b) || a.name.localeCompare(b.name)).map(it => {
+      const dup = !it.plugin && pluginNames.has(it.name);
+      return kitItem({
+        icon: '✦', color: it.plugin ? '#BF5AF2' : '#FF9F0A', label: it.name,
+        tag: dup ? 'duplicada' : it.plugin ? it.plugin.replace(/-skills$/, '') : kitDir(it) ? 'projeto' : 'global', dup,
+        title: `${it.description || it.name}${dup ? `\nTambém vem do plugin ${[...new Set(skills.filter(s => s.plugin && s.name === it.name).map(s => s.plugin))].join(', ')}: a mesma skill aparece duas vezes no Claude` : ''}\nClique para digitar ${skillCall(it).trim()} no terminal em foco`,
+        onclick: () => insertInFocused(skillCall(it)), open: openIn('skills', it),
+      });
+    });
+    $('#kitList').replaceChildren(
+      kitGroup('flow', 'Fluxo de trabalho', flow),
+      kitGroup('agents', 'Agentes', agentItems.length ? agentItems : [h('div', { class: 'flow-empty' }, 'Nenhum subagente neste andar')]),
+      kitGroup('skills', 'Skills', skillItems),
+    );
+    const tpls = S.kit.templates.map(it => kitItem({
+      icon: '▣', color: /^#[0-9a-f]{6}$/i.test(it.meta?.cor || '') ? it.meta.cor : '#FFD60A', label: it.name,
+      title: `${it.description || it.name}\nClique para pedir ao agente em foco um artefato com este template`,
+      onclick: () => insertInFocused(`Crie um artefato seguindo o template "${it.name}" descrito em ${it.path}, sobre: `),
+      open: openIn('templates', it),
+    }));
+    $('#tplList').replaceChildren(...(tpls.length ? tpls : [h('div', { class: 'flow-empty' }, 'Nenhum template ainda')]));
   }
 
   function renderToolbar(w, f) {
@@ -1426,6 +1525,8 @@
   $('#wsSwitch').addEventListener('click', wsMenu);
   $('#newFloor').addEventListener('click', newFloorSheet);
   $('#manageFlows').addEventListener('click', () => window.RegSettings.open('flows'));
+  $('#manageTemplates').addEventListener('click', () => window.RegSettings.open('templates'));
+  $('#reloadKit').addEventListener('click', () => loadKit().then(() => toast('Agentes, skills e templates recarregados')));
   $('#openSettings').addEventListener('click', () => window.RegSettings.open());
   $('#paletteBtn').addEventListener('click', palette);
   $('#sideBtn').addEventListener('click', toggleSidebar);
@@ -1488,7 +1589,7 @@
   window.Reg = {
     S, rpc, act, h, esc, $, ws, floor, status, roleOf, hexRgb, toast, menu, alertBox, confirmBox, promptBox,
     sheet, closeLayer, pushLayer, row, group, switchEl, segmented, select, sizePicker, views, ensureView,
-    termMenu, setFocused, goToTerm, post, loadFlows, runFlowSheet, comboOf, newTerminalSheet, COLORS, STATUS_LABEL,
+    termMenu, setFocused, goToTerm, post, loadFlows, loadKit, runFlowSheet, comboOf, newTerminalSheet, COLORS, STATUS_LABEL,
     get flows() { return S.flows; },
     pickFolder, folderField, portalViews, newPortal,
     AREA_LABEL, AREAS,

@@ -128,6 +128,28 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .flow-item span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .flow-empty { color: var(--label-3); font-size: 12px; padding: 4px 8px; }
 
+/* agentes, skills e templates na barra lateral */
+.kit-section { min-height: 0; }
+.kit-section.grow { flex: 1 1 0; }
+.tpl-section { flex: 0 1 auto; max-height: 32%; }
+.kit { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; min-height: 0; }
+.kit-group > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; cursor: pointer; color: var(--label-2); font-size: 12px; font-weight: 600; }
+.kit-group > summary::-webkit-details-marker { display: none; }
+.kit-group > summary::before { content: '›'; width: 10px; display: inline-block; transition: transform .15s; color: var(--label-3); }
+.kit-group[open] > summary::before { transform: rotate(90deg); }
+.kit-group > summary:hover { background: var(--fill-3); }
+.kit-group > summary small { margin-left: auto; color: var(--label-3); font-weight: 500; }
+.kit-item { display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 3px 4px 3px 12px; border-radius: 8px; text-align: left; color: var(--label); font-size: 12.5px; }
+.kit-item:hover { background: var(--fill-3); }
+.kit-item i { width: 18px; height: 18px; flex: none; border-radius: 6px; display: grid; place-items: center; font-style: normal; font-size: 9.5px; font-weight: 700; background: rgb(var(--kc, 191 90 242) / .2); color: rgb(var(--kc, 191 90 242)); }
+.kit-item span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kit-item em { flex: 1 1 0; min-width: 0; font-style: normal; font-size: 10px; color: var(--label-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kit-item em.dup { color: rgb(var(--orange)); }
+.kit-item.off span { color: var(--label-3); }
+.kit-item .kit-open { flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: var(--label-3); opacity: 0; }
+.kit-item:hover .kit-open { opacity: 1; }
+.kit-item .kit-open:hover { background: var(--fill-2); color: var(--label); }
+
 .side-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; border-top: .5px solid var(--sep); }
 .side-btn { display: flex; align-items: center; gap: 7px; padding: 8px; border-radius: 10px; color: var(--label-2); font-weight: 550; }
 .side-btn:hover { background: var(--fill-3); color: var(--label); }
