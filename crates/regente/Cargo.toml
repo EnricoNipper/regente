@@ -1,0 +1,10 @@
+[package]
+name = "regente"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "CLI do Regente (também responde como `maestri` dentro dos terminais do Regente)"
+
+[dependencies]
+regente-core.workspace = true
+serde_json.workspace = true
