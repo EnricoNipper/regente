@@ -1,0 +1,16 @@
+[package]
+name = "regente-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Janela do Regente: GTK + WebKitGTK, ponte com o daemon e portais"
+
+[dependencies]
+regente-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+gtk = "0.18"
+wry = "0.57"
+webkit2gtk = { version = "2.0", features = ["v2_40"] }
+javascriptcore-rs = "1.1"
+cairo-rs = { version = "0.18", features = ["png"] }
