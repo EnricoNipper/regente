@@ -109,6 +109,7 @@
       applySnapshot(snap);
       loadFlows();
       loadKit();
+      loadUsage(false);
       handleStart();
     } catch (e) { toast('não consegui falar com o daemon: ' + e.message, true); }
   }
@@ -518,6 +519,86 @@
   async function loadFlows() {
     try { const r = await rpc('flow', { action: 'list' }); S.flows = r.items || []; renderFlows(); } catch {}
   }
+
+  // ---------- uso dos limites do Claude Code (sessão de 5 h e semana) ----------
+  S.usage = null;
+  const usageColor = p => (p >= 90 ? '255 69 58' : p >= 70 ? '255 159 10' : '242 167 127');
+  function setRing(el, r, pct) {
+    if (!el) return;
+    const c = 2 * Math.PI * r;
+    el.style.strokeDasharray = `${(c * Math.min(100, Math.max(0, pct))) / 100} ${c}`;
+  }
+  function untilText(iso) {
+    const t = Date.parse(iso || '');
+    if (!isFinite(t)) return '';
+    const m = Math.max(0, Math.round((t - Date.now()) / 60000));
+    if (m < 60) return `Redefine em ${m} min`;
+    const hrs = Math.round(m / 60);
+    if (hrs < 48) return `Redefine em ${hrs} hora${hrs === 1 ? '' : 's'}`;
+    return `Redefine em ${Math.round(hrs / 24)} dias`;
+  }
+  function renderUsageBtn() {
+    const btn = $('#usageBtn');
+    const w = S.usage && S.usage.windows || [];
+    const s = w.find(x => x.key === 'five_hour'), wk = w.find(x => x.key === 'seven_day');
+    $('#usageRing').style.setProperty('--uc', usageColor(s ? s.used : 0));
+    $('#usageRing2').style.setProperty('--uc', usageColor(wk ? wk.used : 0));
+    setRing($('#usageRing'), 14, s ? s.used : 0);
+    setRing($('#usageRing2'), 9, wk ? wk.used : 0);
+    btn.title = S.usage && S.usage.error ? `Uso do Claude Code: ${S.usage.error}`
+      : w.length ? w.map(x => `${x.label}: ${Math.round(x.used)}%`).join(' · ') : 'Uso dos limites do Claude Code';
+  }
+  async function loadUsage(force) {
+    try { S.usage = await rpc('usage', { force: !!force }); }
+    catch (e) { S.usage = { error: e.message, windows: [] }; }
+    renderUsageBtn();
+    if (S.usagePop) fillUsagePop(S.usagePop);
+  }
+  function fillUsagePop(pop) {
+    const u = S.usage;
+    const w = u && u.windows || [];
+    const s = w.find(x => x.key === 'five_hour'), wk = w.find(x => x.key === 'seven_day');
+    // SVG precisa nascer no namespace certo: monta pelo HTML
+    const holder = document.createElement('div');
+    holder.innerHTML = '<svg viewBox="0 0 72 72"><circle class="ring-bg" cx="36" cy="36" r="30" style="stroke-width:7"/><circle class="ring r1" cx="36" cy="36" r="30" style="stroke-width:7"/><circle class="ring-bg" cx="36" cy="36" r="20" style="stroke-width:5"/><circle class="ring r2" cx="36" cy="36" r="20" style="stroke-width:5"/></svg>';
+    const ring = holder.firstChild;
+    const r1 = ring.querySelector('.r1'), r2 = ring.querySelector('.r2');
+    r1.style.setProperty('--uc', usageColor(s ? s.used : 0));
+    r2.style.setProperty('--uc', usageColor(wk ? wk.used : 0));
+    setRing(r1, 30, s ? s.used : 0);
+    setRing(r2, 20, wk ? wk.used : 0);
+    const bar = pct => h('div', { class: 'usage-bar' }, ...Array.from({ length: 36 }, (_, i) => h('i', { class: i < Math.round((pct / 100) * 36) ? 'on' : '' })));
+    const plan = u && u.plan ? u.plan.charAt(0).toUpperCase() + u.plan.slice(1) : '';
+    pop.replaceChildren(
+      h('header', {}, h('span', {}, 'Uso dos agentes'), h('button', { title: 'Atualizar agora', onclick: () => { pop.querySelector('footer').textContent = 'Atualizando…'; loadUsage(true); } }, '↻')),
+      h('div', { class: 'usage-who' }, ring, h('div', {}, h('b', {}, 'Claude Code'), h('small', {}, plan))),
+      !u ? h('div', { class: 'err' }, 'Carregando…')
+        : u.error ? h('div', { class: 'err' }, u.error)
+        : w.map(x => {
+            const el = h('div', { class: 'usage-win' },
+              h('div', { class: 'top' }, h('span', {}, x.label), h('span', {}, `${Math.round(x.used)}%`)),
+              bar(x.used), h('small', {}, untilText(x.resets_at)));
+            el.style.setProperty('--uc', usageColor(x.used));
+            return el;
+          }),
+      h('footer', {}, u && u.fetched_at ? `Atualizado às ${new Date(u.fetched_at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · dados do /usage do Claude Code` : ''),
+    );
+  }
+  $('#usageBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    if (S.usagePop) { S.usagePop.remove(); S.usagePop = null; return; }
+    const pop = h('div', { class: 'usage-pop' });
+    const r = $('#usageBtn').getBoundingClientRect();
+    pop.style.left = Math.max(8, r.left - 8) + 'px';
+    pop.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+    document.body.append(pop);
+    S.usagePop = pop;
+    fillUsagePop(pop);
+    loadUsage(false);
+  });
+  document.addEventListener('click', e => { if (S.usagePop && !e.target.closest('.usage-pop')) { S.usagePop.remove(); S.usagePop = null; } });
+  // a cada 5 min (o daemon guarda 1 min em cache)
+  setInterval(() => { if (S.subscribed) loadUsage(false); }, 5 * 60 * 1000);
 
   // ---------- agentes, skills e templates de artefatos (barra lateral) ----------
   // Fluxo de trabalho das skills do Matt Pocock (plugin mattpocock-skills), na ordem.

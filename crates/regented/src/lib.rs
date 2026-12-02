@@ -10,6 +10,7 @@ mod git;
 mod handlers;
 mod session;
 mod util;
+mod usage;
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;

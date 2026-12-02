@@ -154,6 +154,30 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .side-btn { display: flex; align-items: center; gap: 7px; padding: 8px; border-radius: 10px; color: var(--label-2); font-weight: 550; }
 .side-btn:hover { background: var(--fill-3); color: var(--label); }
 .side-btn svg { width: 18px; height: 18px; }
+/* uso dos limites do Claude Code */
+.usage-btn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; margin-left: auto; margin-right: 4px; }
+.usage-btn:hover { background: var(--fill-3); }
+.usage-btn svg { width: 24px; height: 24px; transform: rotate(-90deg); }
+.usage-btn circle, .usage-pop circle { fill: none; stroke-linecap: round; }
+.usage-btn .ring-bg, .usage-pop .ring-bg { stroke: var(--fill); stroke-width: 4; }
+.usage-btn .ring, .usage-pop .ring { stroke: rgb(var(--uc, 242 167 127)); stroke-width: 4; transition: stroke-dasharray .5s; }
+.usage-btn .in, .usage-pop .in { stroke-width: 3.2; }
+.usage-pop { position: fixed; z-index: 60; width: 320px; padding: 14px 16px 12px; border-radius: 18px; background: var(--surface-2, #1c1c1e); color: var(--label); box-shadow: 0 18px 50px rgba(0, 0, 0, .45), 0 0 0 .5px var(--sep); }
+.usage-pop header { display: flex; align-items: center; justify-content: space-between; font-weight: 650; font-size: 14px; margin-bottom: 12px; }
+.usage-pop header button { width: 26px; height: 26px; border-radius: 8px; color: var(--label-2); }
+.usage-pop header button:hover { background: var(--fill-3); color: var(--label); }
+.usage-who { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.usage-who svg { width: 64px; height: 64px; transform: rotate(-90deg); flex: none; }
+.usage-who b { display: block; font-size: 14px; }
+.usage-who small { color: var(--label-2); font-size: 12px; }
+.usage-win { margin-top: 10px; }
+.usage-win .top { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
+.usage-bar { display: flex; gap: 2px; height: 16px; }
+.usage-bar i { flex: 1; border-radius: 2px; background: var(--fill); }
+.usage-bar i.on { background: rgb(var(--uc)); }
+.usage-win small { display: block; margin-top: 4px; color: var(--label-3); font-size: 11px; }
+.usage-pop .err { color: var(--label-2); font-size: 12.5px; line-height: 1.45; }
+.usage-pop footer { margin-top: 12px; padding-top: 8px; border-top: .5px solid var(--sep); font-size: 11px; color: var(--label-3); }
 .conn { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--label-3); padding-right: 6px; }
 .conn i { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--red)); }
 .conn.ok i { background: rgb(var(--green)); box-shadow: 0 0 6px rgb(var(--green) / .7); }
