@@ -1,0 +1,12 @@
+[package]
+name = "regente-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Modelo de dados, protocolo e caminhos do Regente"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+uuid.workspace = true
