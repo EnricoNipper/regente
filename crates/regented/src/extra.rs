@@ -332,11 +332,16 @@ fn flow_files() -> Vec<PathBuf> {
     let mut list: Vec<PathBuf> = std::fs::read_dir(&dir)
         .map(|rd| rd.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("yaml") | Some("yml"))).collect())
         .unwrap_or_default();
-    if list.is_empty() && !dir.join(".exemplo-criado").exists() {
-        let ex = dir.join("oficina.yaml");
-        let _ = std::fs::write(&ex, flow::EXAMPLE_OFICINA);
-        let _ = std::fs::write(dir.join(".exemplo-criado"), "");
-        list.push(ex);
+    // exemplos: cada um é criado uma vez só (apagar não traz de volta)
+    for (name, body) in [("oficina", flow::EXAMPLE_OFICINA), ("feature", flow::EXAMPLE_FEATURE)] {
+        let marker = dir.join(format!(".exemplo-{name}"));
+        let legacy = name == "oficina" && dir.join(".exemplo-criado").exists();
+        let path = dir.join(format!("{name}.yaml"));
+        if !marker.exists() && !legacy && !path.exists() {
+            let _ = std::fs::write(&path, body);
+            list.push(path);
+        }
+        let _ = std::fs::write(&marker, "");
     }
     list.sort();
     list

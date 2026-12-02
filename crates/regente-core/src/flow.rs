@@ -128,8 +128,8 @@ pub fn validate(flow: &Flow) -> Result<(), String> {
         }
         names.push(t.nome.clone());
         if let Some(a) = t.fixar {
-            if !(1..=2).contains(&a) {
-                return Err(format!("{}: `fixar` precisa ser 1 ou 2", t.nome));
+            if !(1..=4).contains(&a) {
+                return Err(format!("{}: `fixar` precisa ser de 1 a 4", t.nome));
             }
         }
         match &t.tamanho {
@@ -239,6 +239,68 @@ pub fn render(text: &str, vars: &BTreeMap<String, String>) -> Result<String, Str
 }
 
 /// Exemplo gravado na primeira execução, equivalente ao `montar-predio.sh`.
+/// Fluxo de exemplo com as skills do Matt Pocock (plugin `mattpocock-skills`):
+/// alinhar e fatiar, implementar com TDD e revisar, cada etapa num agente.
+pub const EXAMPLE_FEATURE: &str = r#"# Uma feature do começo ao fim com as skills do Matt Pocock
+# (claude plugins install mattpocock-skills; rode /setup-matt-pocock-skills uma vez no repo).
+# Uso: regente flow run feature --task_dir ~/projetos/app
+# Depois diga ao Planejar o que quer construir; ele começa pelo /grill-with-docs.
+nome: feature
+descricao: Planejar, implementar com TDD e revisar uma feature com as skills do Matt
+parametros: [task_dir]
+andar: "Feature · {{task}}"
+modo: mosaico
+areas: dois-focos
+reaproveitar: true
+roles:
+  - nome: Planejador
+    prompt: >-
+      Você alinha e fatia o trabalho, sem escrever código. Comece com
+      /mattpocock-skills:grill-with-docs até a ideia ficar clara (atualize o
+      CONTEXT.md e as ADRs), depois /mattpocock-skills:to-spec e
+      /mattpocock-skills:to-tickets. Se o trabalho não couber numa sessão, use
+      /mattpocock-skills:wayfinder. Quando os tickets existirem, avise o
+      terminal Implementar do seu andar
+      com `maestri ask "<nome dele>" "tickets prontos: <lista>"`. Rode `maestri list`
+      primeiro para ver os nomes.
+  - nome: Implementador
+    prompt: >-
+      Você implementa um ticket por vez com /mattpocock-skills:implement e
+      /mattpocock-skills:tdd (teste falhando primeiro). Para bugs difíceis use
+      /mattpocock-skills:diagnosing-bugs. Ao fechar cada ticket, peça revisão com
+      `maestri ask "<nome do Revisar>" "revise o ticket <n>: <resumo>"` e trate os
+      bloqueantes antes do próximo. Rode `maestri list` primeiro para ver os nomes.
+  - nome: Revisor
+    prompt: >-
+      Você revisa sem alterar arquivos. Use /mattpocock-skills:code-review contra o
+      ponto em que o ticket começou. Responda com uma lista curta separada em
+      bloqueante e sugestão, cada item com arquivo e linha. A cada poucos tickets,
+      rode /mattpocock-skills:improve-codebase-architecture e mande os candidatos
+      ao Planejador. Rode `maestri list` primeiro.
+terminais:
+  - nome: "Planejar · {{task}}"
+    role: Planejador
+    preset: Claude Code
+    dir: "{{task_dir}}"
+    fixar: 1
+  - nome: "Implementar · {{task}}"
+    role: Implementador
+    preset: Claude Code
+    dir: "{{task_dir}}"
+    fixar: 2
+  - nome: "Revisar · {{task}}"
+    role: Revisor
+    preset: Claude Code
+    dir: "{{task_dir}}"
+  - nome: "Shell · {{task}}"
+    preset: Shell
+    dir: "{{task_dir}}"
+conexoes:
+  - ["Planejar · {{task}}", "Implementar · {{task}}"]
+  - ["Implementar · {{task}}", "Revisar · {{task}}"]
+  - ["Revisar · {{task}}", "Planejar · {{task}}"]
+"#;
+
 pub const EXAMPLE_OFICINA: &str = r#"# Monta a Oficina de uma tarefa: Executor fixado no foco, Revisor e testes ao lado.
 # Uso: regente flow run oficina --task_dir ~/pixforce/platapix/worktrees/<tarefa>/backend
 nome: oficina
@@ -296,10 +358,22 @@ mod tests {
     }
 
     #[test]
+    fn feature_example_is_valid() {
+        let f = parse(EXAMPLE_FEATURE).unwrap();
+        assert_eq!(f.terminais.len(), 4);
+        let mut given = BTreeMap::new();
+        given.insert("task_dir".to_string(), "/home/x/projetos/app".to_string());
+        let vars = bind(&f, &given).unwrap();
+        assert_eq!(vars["task"], "app");
+        assert_eq!(render(&f.terminais[0].nome, &vars).unwrap(), "Planejar · app");
+        assert_eq!(f.terminais[0].fixar, Some(1));
+    }
+
+    #[test]
     fn missing_params_and_bad_values() {
         let f = parse(EXAMPLE_OFICINA).unwrap();
         assert!(bind(&f, &BTreeMap::new()).unwrap_err().contains("--task_dir"));
-        assert!(parse("nome: x\nterminais:\n  - nome: a\n    fixar: 3\n").is_err());
+        assert!(parse("nome: x\nterminais:\n  - nome: a\n    fixar: 5\n").is_err());
         assert!(parse("nome: x\nmodo: grade\nterminais:\n  - nome: a\n").is_err());
         assert!(render("{{nada}}", &BTreeMap::new()).is_err());
     }
