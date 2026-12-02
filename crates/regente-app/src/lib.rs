@@ -1,4 +1,4 @@
-//! regente-app: a janela do Regente.
+//! regente-app: a janela do Regente (roda como `regente` ou `regente app`).
 //!
 //! Uma janela GTK com uma WebView (WebKitGTK) que desenha a interface em
 //! HTML/CSS/JS (pasta `ui/`, embutida no binário). O processo fala com o daemon pelo
@@ -101,28 +101,21 @@ enum FromDaemon {
 
 type Writer = Arc<Mutex<Option<UnixStream>>>;
 
-fn sibling(name: &str) -> std::path::PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.canonicalize().ok())
-        .map(|p| p.with_file_name(name))
-        .filter(|p| p.exists())
-        .unwrap_or_else(|| name.into())
-}
-
 fn start_daemon() {
     let log_dir = paths::data_dir();
     let _ = std::fs::create_dir_all(&log_dir);
     let log = std::fs::OpenOptions::new().create(true).append(true).open(log_dir.join("regented.log"));
-    let mut cmd = std::process::Command::new(sibling("regented"));
-    cmd.stdin(std::process::Stdio::null()).process_group(0);
+    // o daemon é o próprio executável com `daemon run`
+    let exe = std::env::current_exe().unwrap_or_else(|_| "regente".into());
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(["daemon", "run"]).stdin(std::process::Stdio::null()).process_group(0);
     if let Ok(log) = log {
         if let Ok(err) = log.try_clone() {
             cmd.stdout(log).stderr(err);
         }
     }
     if let Err(e) = cmd.spawn() {
-        eprintln!("regente-app: não consegui iniciar o regented: {e}");
+        eprintln!("regente: não consegui iniciar o daemon: {e}");
     }
 }
 
@@ -218,7 +211,10 @@ fn win_state_js(window: &gtk::Window) -> String {
     format!("window.__win && window.__win({{ maximized: {max}, fullscreen: {full} }});")
 }
 
-fn main() {
+/// Abre a janela e roda o loop do GTK até ela fechar.
+pub fn run() {
+    // a janela se identifica como `regente` (classe usada pelo atalho do menu)
+    gtk::glib::set_prgname(Some("regente"));
     // mesmo ajuste da Dynamic Island: o renderizador DMA-BUF pisca em algumas GPUs
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");

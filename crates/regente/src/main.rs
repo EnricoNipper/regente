@@ -101,6 +101,19 @@ fn prog() -> String {
 
 fn main() {
     let raw: Vec<String> = std::env::args().skip(1).collect();
+    // um executável só: o mesmo arquivo é a janela, o daemon e a CLI
+    if prog() != "maestri" {
+        let gui_flags = raw.iter().all(|a| a == "--maximized" || a.starts_with("--open="));
+        let in_terminal = std::env::var_os("REGENTE_TERMINAL_ID").is_some();
+        match raw.first().map(String::as_str) {
+            // sem argumentos (clique duplo no arquivo, atalho do menu): abre a janela
+            None if !in_terminal => return regente_app::run(),
+            Some(_) if gui_flags && !in_terminal => return regente_app::run(),
+            Some("app") => return regente_app::run(),
+            Some("daemon") if raw.get(1).map(String::as_str) == Some("run") => return regented::run(),
+            _ => {}
+        }
+    }
     let code = match run(&raw) {
         Ok(out) => {
             if !out.is_empty() {
@@ -116,13 +129,14 @@ fn main() {
     std::process::exit(code);
 }
 
-fn sibling(name: &str) -> std::path::PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.canonicalize().ok())
-        .map(|p| p.with_file_name(name))
+/// Este executável (num AppImage, o arquivo `.AppImage`, que continua existindo
+/// depois que a janela fecha).
+fn self_exe() -> std::path::PathBuf {
+    std::env::var_os("APPIMAGE")
+        .map(std::path::PathBuf::from)
         .filter(|p| p.exists())
-        .unwrap_or_else(|| name.into())
+        .or_else(|| std::env::current_exe().ok())
+        .unwrap_or_else(|| "regente".into())
 }
 
 /// Conecta; sobe o daemon se ele não estiver rodando.
@@ -142,13 +156,14 @@ fn start_daemon() -> Result<(), String> {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = std::fs::OpenOptions::new().create(true).append(true).open(log_dir.join("regented.log")).map_err(|e| e.to_string())?;
     let err = log.try_clone().map_err(|e| e.to_string())?;
-    Command::new(sibling("regented"))
+    Command::new(self_exe())
+        .args(["daemon", "run"])
         .stdin(Stdio::null())
         .stdout(log)
         .stderr(err)
         .process_group(0)
         .spawn()
-        .map_err(|e| format!("não consegui iniciar o regented: {e}"))?;
+        .map_err(|e| format!("não consegui iniciar o daemon: {e}"))?;
     let t0 = Instant::now();
     while t0.elapsed() < Duration::from_secs(5) {
         if Client::connect().is_ok() {
@@ -156,7 +171,7 @@ fn start_daemon() -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(80));
     }
-    Err("o regented não subiu (veja ~/.local/share/regente/regented.log)".into())
+    Err("o daemon não subiu (veja ~/.local/share/regente/regented.log)".into())
 }
 
 fn call(method: &str, params: Value, timeout: Duration) -> Result<String, String> {
@@ -314,7 +329,7 @@ fn run(raw: &[String]) -> Result<String, String> {
             call("settings.set", Value::Object(m), T_SHORT)
         }
         "open" | "app" => {
-            Command::new(sibling("regente-app")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().map_err(|e| format!("não consegui abrir o app: {e}"))?;
+            Command::new(self_exe()).arg("app").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().map_err(|e| format!("não consegui abrir o app: {e}"))?;
             Ok("abrindo o Regente…".into())
         }
         "daemon" => match a.p(0).as_deref() {
@@ -335,7 +350,7 @@ fn run(raw: &[String]) -> Result<String, String> {
                 Command::new("kill").arg(pid.to_string()).status().map_err(|e| e.to_string())?;
                 Ok(format!("daemon parado (pid {pid}); os terminais foram encerrados"))
             }
-            Some(o) => Err(format!("daemon {o}? use start, status ou stop")),
+            Some(o) => Err(format!("daemon {o}? use start, status, stop ou run")),
         },
         other => Err(format!("comando desconhecido: {other}. Rode `{} help`.", prog())),
     }
@@ -593,7 +608,7 @@ fn help(cmd: Option<&str>) -> String {
             "{p} portal create URL [\"Nome\"] [--size WxH]\n{p} portal navigate|back|forward|reload|info|html|snapshot|screenshot \"Portal\" ...\n{p} portal click|fill|type|key|focus|hover|select|check|uncheck|clear|selectall|text|scrollintoview|wait \"Portal\" ALVO ...\n{p} portal scroll \"Portal\" down 300 [ALVO]\n{p} portal evaluate \"Portal\" \"js\" · resize \"Portal\" W H · logs-start/logs \"Portal\"\n{p} portal edit \"Portal\" --url URL · close \"Portal\"\n  ALVO: @e3 (do snapshot), seletor CSS ou x,y."
         ),
         _ => format!(
-            "Regente: seus agentes em canvas, mosaico ou colmeia.\n\nCompatível com o Maestri:\n  {p} list · check \"Nome\" · notify \"msg\" · debug\n  {p} ask \"Nome\" \"prompt\" · ask --batch JSON · ask \"Nome\" --raw \"2\\n\"\n  {p} recruit \"Nome\" [--preset --role --floor --workspace --dir --command] · dismiss \"Nome\" · connect A B\n  {p} arrange [\"Nome\"] [--name N] [--color C]\n  {p} note ... · portal ... · role list|show|create|edit|write|delete|assign\n  {p} preset list|show|create|set|delete · floor ... · workspace list|create|rename|unload\n  {p} partitura list|insert (= fluxos)\n\nSó do Regente:\n  {p} view canvas|mosaico|colmeia [--floor F]\n  {p} area foco-esquerda|foco-topo|dois-focos|dois-focos-topo|quatro-focos|so-mosaico|foco-centro|so-colmeia\n  {p} pin \"Terminal\" [--area 1|2|3|4] · unpin \"Terminal\" · swap A B · focus \"Terminal\"\n  {p} new \"Nome\" [--preset P] [--role R] [--size 2x1] [--pin 1] [--dir D]\n  {p} flow list|show|run|save|validate|delete\n  {p} stats [--log on|off]\n  {p} settings --theme dark|light|auto [--stats-log on|off]\n  {p} open · daemon start|status|stop\n\n`{p} help COMANDO` mostra detalhes de ask, recruit, flow, floor, note e portal."
+            "Regente: seus agentes em canvas, mosaico ou colmeia.\n\nCompatível com o Maestri:\n  {p} list · check \"Nome\" · notify \"msg\" · debug\n  {p} ask \"Nome\" \"prompt\" · ask --batch JSON · ask \"Nome\" --raw \"2\\n\"\n  {p} recruit \"Nome\" [--preset --role --floor --workspace --dir --command] · dismiss \"Nome\" · connect A B\n  {p} arrange [\"Nome\"] [--name N] [--color C]\n  {p} note ... · portal ... · role list|show|create|edit|write|delete|assign\n  {p} preset list|show|create|set|delete · floor ... · workspace list|create|rename|unload\n  {p} partitura list|insert (= fluxos)\n\nSó do Regente:\n  {p} view canvas|mosaico|colmeia [--floor F]\n  {p} area foco-esquerda|foco-topo|dois-focos|dois-focos-topo|quatro-focos|so-mosaico|foco-centro|so-colmeia\n  {p} pin \"Terminal\" [--area 1|2|3|4] · unpin \"Terminal\" · swap A B · focus \"Terminal\"\n  {p} new \"Nome\" [--preset P] [--role R] [--size 2x1] [--pin 1] [--dir D]\n  {p} flow list|show|run|save|validate|delete\n  {p} stats [--log on|off]\n  {p} settings --theme dark|light|auto [--stats-log on|off]\n  {p} open · app · daemon start|status|stop|run\n\n`{p} help COMANDO` mostra detalhes de ask, recruit, flow, floor, note e portal."
         ),
     }
 }

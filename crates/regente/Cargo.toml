@@ -8,3 +8,5 @@ description = "CLI do Regente (também responde como `maestri` dentro dos termin
 [dependencies]
 regente-core.workspace = true
 serde_json.workspace = true
+regented = { path = "../regented" }
+regente-app = { path = "../regente-app" }

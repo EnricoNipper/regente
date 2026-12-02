@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala o Regente só para o seu usuário (nada vai para /usr):
-#   ~/.local/bin/{regente,regented,regente-app}
+#   ~/.local/bin/regente (um executável só: janela, daemon e CLI)
 #   ~/.local/share/applications/regente.desktop + ícone
 #   ~/.config/systemd/user/regented.service (opcional: --systemd)
 # Não instala um `maestri` global: o atalho `maestri` só existe dentro dos
@@ -16,9 +16,10 @@ bin="$HOME/.local/bin"
 apps="$HOME/.local/share/applications"
 icons="$HOME/.local/share/icons/hicolor/scalable/apps"
 mkdir -p "$bin" "$apps" "$icons"
-for b in regente regented regente-app; do
-  install -m 755 "target/release/$b" "$bin/$b"
-done
+install -m 755 target/release/regente "$bin/regente"
+# binários da versão com três executáveis; um daemon antigo em execução segue
+# funcionando até ser reiniciado
+rm -f "$bin/regented" "$bin/regente-app"
 install -m 644 ui/icon.svg "$icons/regente.svg"
 sed "s|@BIN@|$bin|g" packaging/regente.desktop > "$apps/regente.desktop"
 

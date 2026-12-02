@@ -1483,7 +1483,9 @@ dependencies = [
 name = "regente"
 version = "0.1.0"
 dependencies = [
+ "regente-app",
  "regente-core",
+ "regented",
  "serde_json",
 ]
 

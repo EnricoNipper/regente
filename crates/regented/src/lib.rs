@@ -1,6 +1,6 @@
-//! regented: o daemon do Regente.
+//! regented: o daemon do Regente (roda como `regente daemon run`).
 //!
-//! É dono dos terminais (PTY) e do estado. A interface (`regente-app`) e a CLI
+//! É dono dos terminais (PTY) e do estado. A janela (`regente app`) e a CLI
 //! (`regente`/`maestri`) falam com ele por um socket Unix só do usuário, então os
 //! terminais continuam rodando quando a janela fecha.
 
@@ -25,11 +25,8 @@ use daemon::{ClientHandle, Daemon, Hub};
 
 static NEXT_CLIENT: AtomicU64 = AtomicU64::new(1);
 
-fn main() {
-    if std::env::args().any(|a| a == "--version") {
-        println!("regented {}", env!("CARGO_PKG_VERSION"));
-        return;
-    }
+/// Roda o daemon até receber SIGTERM/SIGINT.
+pub fn run() {
     let sock = paths::socket_path();
     // já tem um daemon? então sai sem fazer nada
     if UnixStream::connect(&sock).is_ok() {

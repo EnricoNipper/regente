@@ -16,15 +16,24 @@ sudo apt install libgtk-3-dev libwebkit2gtk-4.1-dev   # já instalados para a Dy
 ./packaging/build-deb.sh          # ou gera dist/regente_<versão>_amd64.deb
 ```
 
-Abrir: pelo menu (Regente) ou `regente open`.
+Abrir: pelo menu (Regente), `regente open` ou rodando o arquivo `regente` sem
+argumentos.
+
+Tudo é um executável só (`target/release/regente`, ~3,5 MB). Ele precisa do GTK 3 e
+do WebKitGTK 4.1 instalados (`libgtk-3-0` e `libwebkit2gtk-4.1-0`), que já vêm na
+maioria das distros com GNOME.
 
 ## Como é feito
 
 | Peça | O que faz |
 |---|---|
-| `regented` | Daemon. Dono dos terminais (PTY), do estado (`~/.config/regente/state.json`) e do socket Unix só do usuário. Fechar a janela não fecha os terminais. |
-| `regente-app` | Janela GTK + WebKitGTK (mesma base da Dynamic Island). Desenha a interface de `ui/` e abre os portais. |
-| `regente` | CLI. Dentro dos terminais do Regente também responde como `maestri`. |
+O executável `regente` faz três papéis, e cada um é um crate:
+
+| Papel | Como roda | Crate | O que faz |
+|---|---|---|---|
+| Janela | `regente` sem argumentos, ou `regente app` | `regente-app` | Janela GTK + WebKitGTK (mesma base da Dynamic Island). Desenha a interface de `ui/` e abre os portais. |
+| Daemon | `regente daemon run` (a janela e a CLI sobem sozinhas) | `regented` | Dono dos terminais (PTY), do estado (`~/.config/regente/state.json`) e do socket Unix só do usuário. Fechar a janela não fecha os terminais. |
+| CLI | `regente <comando>` | `regente` | Dentro dos terminais do Regente também responde como `maestri`. Lá dentro, `regente` sem argumentos mostra a ajuda em vez de abrir outra janela. |
 | `ui/` | HTML/CSS/JS sem build: `app.js` (núcleo), `layout.js` (mosaico e colmeia), `canvas.js`, `settings.js`, xterm.js em `ui/vendor`. |
 
 ## Modos
@@ -72,7 +81,7 @@ regente view canvas|mosaico|colmeia        regente area foco-centro
 regente pin "Terminal" --area 1            regente unpin | swap A B | focus "Terminal"
 regente new "Nome" --preset P --size 2x1   regente flow list|show|run|save|validate|delete
 regente stats [--log on]                   regente settings --theme light
-regente open                               regente daemon start|status|stop
+regente open · app                         regente daemon start|status|stop|run
 ```
 
 O `maestri` do Regente só existe dentro dos terminais do Regente (PATH próprio).
@@ -93,7 +102,7 @@ regente flow run oficina --task_dir ~/pixforce/platapix/worktrees/tm-800/backend
 
 ```bash
 cargo build && cargo test
-REGENTE_UI_DIR=ui ./target/debug/regente-app      # lê a interface do disco
+REGENTE_UI_DIR=ui ./target/debug/regente app       # lê a interface do disco
 REGENTE_HOME=/tmp/regente-teste ...                 # estado separado para testes
 node tools/devbridge.mjs 7788                       # interface no navegador
 node tools/ui-shots.mjs docs/screenshots            # checagens + screenshots (Playwright)

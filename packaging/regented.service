@@ -3,7 +3,7 @@ Description=Regente: daemon dos terminais
 After=graphical-session.target
 
 [Service]
-ExecStart=@BIN@/regented
+ExecStart=@BIN@/regente daemon run
 Restart=on-failure
 RestartSec=2
 

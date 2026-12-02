@@ -1467,7 +1467,7 @@
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
   if (window.ipc) post({ t: 'hello' });
 
-  // `regente-app --open=settings:skills` etc. (usado também nos screenshots)
+  // `regente app --open=settings:skills` etc. (usado também nos screenshots)
   function handleStart() {
     if (S.started) return;
     S.started = true;

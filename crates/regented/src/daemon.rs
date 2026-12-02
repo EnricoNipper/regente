@@ -290,7 +290,7 @@ impl Daemon {
         let (id, slot) = {
             let mut d = hub.lock().unwrap();
             if !d.ui_connected() {
-                return Err("abra o app do Regente (regente-app) para usar portais".into());
+                return Err("abra o app do Regente (regente open) para usar portais".into());
             }
             let id = d.next_ui_call;
             d.next_ui_call += 1;
@@ -333,14 +333,17 @@ impl Daemon {
     }
 }
 
-/// `regente` mora ao lado do `regented`.
+/// O próprio executável do Regente (o daemon roda dentro dele). Num AppImage,
+/// `current_exe` aponta para a montagem temporária; o arquivo de verdade vem em
+/// `$APPIMAGE`.
 fn find_cli() -> PathBuf {
-    let exe = std::env::current_exe().unwrap_or_default();
-    let beside = exe.with_file_name("regente");
-    if beside.exists() {
-        return beside;
+    if let Some(p) = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.exists()) {
+        return p;
     }
-    PathBuf::from("regente")
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.canonicalize().ok())
+        .unwrap_or_else(|| PathBuf::from("regente"))
 }
 
 /// Cria `maestri` e `regente` na pasta de atalhos que vai no PATH dos terminais.
