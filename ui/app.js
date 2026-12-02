@@ -151,13 +151,11 @@
       case 'attention': {
         const t = findTerm(data.id);
         if (t) {
+          // não abre o painel sozinho: a cápsula muda de texto e cor
           S.attnMsg = { id: data.id, text: data.message || `${t.term.name} precisa de você`, at: Date.now() };
-          const panel = $('#islandPanel');
-          const autoOpen = panel.hidden;
-          renderIsland(true);
-          // aberto sozinho: fecha sozinho depois de 5 s
+          renderIsland();
           setTimeout(() => {
-            if (S.attnMsg && Date.now() - S.attnMsg.at > 5000) { S.attnMsg = null; if (autoOpen) panel.hidden = true; renderIsland(); }
+            if (S.attnMsg && Date.now() - S.attnMsg.at > 5000) { S.attnMsg = null; renderIsland(); }
           }, 5200);
         }
         renderStatuses();
@@ -741,14 +739,16 @@
   }
   function fillIslandPanel(panel, all) {
     const rows = all.slice().sort((a, b) => rank(status(a.t.id)) - rank(status(b.t.id)));
+    const live = rows.filter(({ t }) => !['parado', 'encerrado'].includes(status(t.id)));
+    const stopped = rows.length - live.length;
     panel.replaceChildren(
-      h('div', { class: 'ip-head' }, h('span', {}, ws()?.name || ''), h('span', {}, `${all.length} terminais`)),
-      S.attnMsg && h('div', { class: 'ip-msg' }, S.attnMsg.text),
-      ...rows.map(({ t, f }) => h('button', { class: 'ip-row', onclick: () => { panel.hidden = true; goToTerm(t.id, true); } },
+      h('div', { class: 'ip-head' }, h('span', {}, ws()?.name || ''), h('span', {}, `${live.length} ativos${stopped ? ` · ${stopped} parados` : ''}`)),
+      ...live.map(({ t, f }) => h('button', { class: 'ip-row', title: `${f.name}${roleOf(t) ? ' · ' + roleOf(t).name : ''}`, onclick: () => { panel.hidden = true; goToTerm(t.id, true); } },
         h('i', { class: `dot ${status(t.id)}` }),
-        h('span', {}, h('b', {}, t.name), h('small', {}, `${f.name}${roleOf(t) ? ' · ' + roleOf(t).name : ''}`)),
+        h('b', {}, t.name),
+        h('small', {}, f.name),
         h('em', {}, STATUS_LABEL[status(t.id)]))),
-      !rows.length && h('div', { class: 'ip-head' }, 'Nenhum terminal neste workspace'),
+      !live.length && h('div', { class: 'ip-head' }, rows.length ? 'Nenhum terminal ativo' : 'Nenhum terminal neste workspace'),
     );
   }
   const rank = s => ({ atencao: 0, trabalhando: 1, ocioso: 2, parado: 3, encerrado: 4 }[s] ?? 5);
