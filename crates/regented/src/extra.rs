@@ -762,7 +762,16 @@ pub fn cfg(ctx: &Ctx, p: &Value) -> Result<Value, String> {
                             fl.sort_by_key(|f| (!f.ends_with("SKILL.md"), f.clone()));
                             (main, fl)
                         }
-                        "subagents" | "templates" if e.extension().map(|x| x == "md").unwrap_or(false) => (e.clone(), vec![e.display().to_string()]),
+                        "subagents" if e.extension().map(|x| x == "md").unwrap_or(false) => (e.clone(), vec![e.display().to_string()]),
+                        // template: o .md e, se existir, o exemplo .html com o mesmo nome
+                        "templates" if e.extension().map(|x| x == "md").unwrap_or(false) => {
+                            let mut fl = vec![e.display().to_string()];
+                            let html = e.with_extension("html");
+                            if html.is_file() {
+                                fl.push(html.display().to_string());
+                            }
+                            (e.clone(), fl)
+                        }
                         "flows" if matches!(e.extension().and_then(|x| x.to_str()), Some("yaml") | Some("yml")) => (e.clone(), vec![e.display().to_string()]),
                         _ => continue,
                     };

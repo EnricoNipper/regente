@@ -41,7 +41,7 @@
     const { h, sheet, closeLayer } = R();
     if (entry) { go(sec || section, path); return; }
     section = sec || section;
-    selected = path ? { path, file: path } : null;
+    selected = path ? { path, file: section === 'templates' ? null : path } : null;
     dirty = false;
     nav = h('nav', { class: 'set-nav' });
     main = h('div', { class: 'set-main' });
@@ -60,7 +60,7 @@
     if (sec === section && !path) return;
     if (!(await guard())) return;
     section = sec;
-    selected = path ? { path, file: path } : null;
+    selected = path ? { path, file: section === 'templates' ? null : path } : null;
     drawNav();
     drawSection();
   }
@@ -229,7 +229,7 @@
     drawNav();
     if (section !== kind) return;
     const items = data.items;
-    if (!selected || !items.find(i => i.path === selected.path)) selected = items[0] ? { path: items[0].path, file: items[0].path } : null;
+    if (!selected || !items.find(i => i.path === selected.path)) selected = items[0] ? { path: items[0].path, file: kind === 'templates' ? null : items[0].path } : null;
     const color = { skills: '#BF5AF2', subagents: '#40C8E0', templates: '#FFD60A' }[kind] || '#30D158';
     const scopes = [...new Set(items.map(i => i.scope))];
     list.replaceChildren();
@@ -237,7 +237,7 @@
       list.append(h('div', { class: 'group-title' }, sc));
       for (const it of items.filter(i => i.scope === sc)) {
         list.append(li(selected && it.path === selected.path, color, kind === 'flows' ? '▶' : (it.name[0] || '?').toUpperCase(), it.name, it.description || it.path.split('/').slice(-2).join('/'),
-          async () => { if (await guard()) { selected = { path: it.path, file: it.path }; files(kind); } }));
+          async () => { if (await guard()) { selected = { path: it.path, file: kind === 'templates' ? null : it.path }; files(kind); } }));
       }
     }
     if (!items.length) list.append(h('div', { class: 'flow-empty' }, { skills: 'Nenhuma skill encontrada', subagents: 'Nenhum subagente encontrado', templates: 'Nenhum template' }[kind] || 'Nenhum fluxo'));
@@ -271,15 +271,44 @@
     menu([{ title: 'Onde criar' }, ...roots.map(r => ({ icon: r.exists ? '▤' : '＋', label: r.scope, right: r.exists ? '' : 'nova pasta', action: () => ask(r) }))], document.querySelector('.set-list .add'));
   }
 
+  // prévia do exemplo de um template: o .html numa moldura isolada (sem acesso ao app)
+  async function templatePreview(it, detail, color, tabs) {
+    const { h } = R();
+    const html = (it.files || []).find(f => f.endsWith('.html'));
+    const frame = h('iframe', { class: 'tpl-preview', sandbox: 'allow-scripts', referrerpolicy: 'no-referrer' });
+    detail.replaceChildren(
+      h('div', { class: 'detail-head' }, h('span', { class: 'li-icon', style: { background: color } }, (it.name[0] || '?').toUpperCase()), h('div', {}, h('h3', {}, it.name), h('p', {}, it.description || ''))),
+      tabs,
+      html ? h('div', { class: 'tpl-frame' }, frame)
+        : h('div', { class: 'flow-empty', style: { padding: '24px 4px' } }, `Sem exemplo ainda. Crie ${it.path.replace(/\.md$/, '.html')} com uma página de exemplo deste template (ou peça a um agente) e clique em ↻ na barra lateral.`),
+    );
+    if (!html) return;
+    try { frame.srcdoc = (await R().rpc('cfg', { action: 'read', path: html })).content; }
+    catch (e) { frame.replaceWith(h('div', { class: 'warn-note' }, e.message)); }
+  }
+
   async function fileEditor(kind, it, detail, color) {
     const { h, confirmBox, alertBox, toast } = R();
+    // daemon antigo não lista o .html: procura o exemplo com o mesmo nome
+    if (kind === 'templates' && !(it.files || []).some(f => f.endsWith('.html'))) {
+      const guess = it.path.replace(/\.md$/, '.html');
+      try { await R().rpc('cfg', { action: 'read', path: guess }); it.files = [...(it.files || [it.path]), guess]; } catch {}
+    }
+    if (kind === 'templates' && !selected.file) selected.file = (it.files || []).some(f => f.endsWith('.html')) ? 'preview' : it.path;
+    if (kind === 'templates') {
+      const cur = selected.file;
+      const tabList = [['preview', 'Prévia'], ...(it.files || [it.path]).map(f => [f, f.split('/').pop()])];
+      const tabsEl = h('div', { class: 'file-tabs' }, ...tabList.map(([f, label]) => h('button', { class: f === cur ? 'on' : '', onclick: async () => { if (f !== cur && await guard()) { selected.file = f; fileEditor(kind, it, detail, color); } } }, label)));
+      if (cur === 'preview') return templatePreview(it, detail, color, tabsEl);
+      it = { ...it, _tabs: tabsEl };
+    }
     const file = selected.file || it.path;
     const tabs = h('div', { class: 'file-tabs' }, ...(it.files || [it.path]).map(f => h('button', { class: f === file ? 'on' : '', onclick: async () => { if (f !== file && await guard()) { selected.file = f; fileEditor(kind, it, detail, color); } } }, f.split('/').pop())));
     const ta = h('textarea', { class: 'editor tall', spellcheck: 'false', oninput: () => { markDirty(); note.textContent = 'não salvo'; note.className = 'warn-note'; } });
     const note = h('span', {});
     detail.replaceChildren(
       h('div', { class: 'detail-head' }, h('span', { class: 'li-icon', style: { background: color } }, kind === 'flows' ? '▶' : (it.name[0] || '?').toUpperCase()), h('div', {}, h('h3', {}, it.name), h('p', {}, it.description ? it.description + ' · ' : '', file))),
-      kind === 'skills' && (it.files || []).length > 1 ? tabs : null,
+      it._tabs || (kind === 'skills' && (it.files || []).length > 1 ? tabs : null),
       h('div', { class: 'editor-wrap' }, ta),
     );
     let info;
