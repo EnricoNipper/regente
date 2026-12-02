@@ -1,0 +1,15 @@
+[package]
+name = "regented"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Daemon do Regente: dono dos terminais (PTY), do estado e do socket"
+
+[dependencies]
+regente-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+portable-pty = "0.9"
+vt100 = "0.18"
+libc = "0.2"
