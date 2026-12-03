@@ -6,5 +6,6 @@ pub mod flow;
 pub mod model;
 pub mod paths;
 pub mod proto;
+pub mod usage;
 
 pub use model::*;

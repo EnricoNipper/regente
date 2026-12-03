@@ -77,6 +77,8 @@ enum Ipc {
     Send { line: String },
     ClipboardSet { text: String },
     ClipboardGet { id: u64 },
+    /// Uso dos limites do Claude Code (consultado aqui, sem passar pelo daemon).
+    Usage { id: u64, #[serde(default)] force: bool },
     OpenUrl { url: String },
     /// Onde cada portal visível está na janela (os outros ficam escondidos).
     Portals { items: Vec<Value> },
@@ -265,6 +267,8 @@ pub fn run() {
     let clipboard = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
     // a página só existe depois do build; o IPC guarda os pedidos de área de transferência
     let pending_clip: Rc<RefCell<Vec<u64>>> = Rc::default();
+    // respostas do uso dos limites (a consulta roda numa thread)
+    let (usage_tx, usage_rx) = mpsc::channel::<(u64, Value)>();
     // conexão atual com o daemon e se a página pediu esse estado
     let connected = Rc::new(std::cell::Cell::new(false));
     let hello = Rc::new(std::cell::Cell::new(false));
@@ -292,6 +296,16 @@ pub fn run() {
             }
             Ok(Ipc::ClipboardSet { text }) => ipc_clip.set_text(&text),
             Ok(Ipc::ClipboardGet { id }) => ipc_pending.borrow_mut().push(id),
+            Ok(Ipc::Usage { id, force }) => {
+                let tx = usage_tx.clone();
+                std::thread::spawn(move || {
+                    let v = match regente_core::usage::usage(force) {
+                        Ok(v) => v,
+                        Err(e) => json!({ "error": e, "windows": [] }),
+                    };
+                    let _ = tx.send((id, v));
+                });
+            }
             Ok(Ipc::OpenUrl { url }) => open_url(&url),
             Ok(Ipc::Portals { items }) => ipc_portals.borrow_mut().place(&items),
             Ok(Ipc::Fullscreen) => {
@@ -395,6 +409,9 @@ pub fn run() {
             let js = format!("window.__daemon && window.__daemon({});", ui_connected.get());
             let _ = ui_webview.evaluate_script(&js);
             let _ = ui_webview.evaluate_script(&win_state_js(&ui_window));
+        }
+        for (id, v) in usage_rx.try_iter() {
+            let _ = ui_webview.evaluate_script(&format!("window.__usage && window.__usage({id}, {v});"));
         }
         for id in ui_pending.borrow_mut().drain(..) {
             let text = ui_clip.wait_for_text().map(|t| t.to_string()).unwrap_or_default();

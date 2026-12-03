@@ -548,8 +548,15 @@
     btn.title = S.usage && S.usage.error ? `Uso do Claude Code: ${S.usage.error}`
       : w.length ? w.map(x => `${x.label}: ${Math.round(x.used)}%`).join(' · ') : 'Uso dos limites do Claude Code';
   }
+  // no app a consulta é feita pela janela (não depende da versão do daemon);
+  // no navegador de desenvolvimento, pelo daemon
+  const usageWaiters = new Map();
+  window.__usage = (id, v) => { const w = usageWaiters.get(id); usageWaiters.delete(id); w && w(v); };
+  const fetchUsage = force => window.ipc
+    ? new Promise(res => { const id = nextId++; usageWaiters.set(id, res); post({ t: 'usage', id, force: !!force }); })
+    : rpc('usage', { force: !!force });
   async function loadUsage(force) {
-    try { S.usage = await rpc('usage', { force: !!force }); }
+    try { S.usage = await fetchUsage(force); }
     catch (e) { S.usage = { error: e.message, windows: [] }; }
     renderUsageBtn();
     if (S.usagePop) fillUsagePop(S.usagePop);

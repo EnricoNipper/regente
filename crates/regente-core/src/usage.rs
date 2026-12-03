@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use regente_core::paths;
+use crate::paths;
 use serde_json::{json, Value};
 
 const URL: &str = "https://api.anthropic.com/api/oauth/usage";

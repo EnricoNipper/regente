@@ -291,7 +291,7 @@ pub fn handle(ctx: &Ctx, method: &str, p: &Value) -> Result<Value, String> {
             Ok(Value::Null)
         }
         "stats" => extra::stats(ctx.hub, p),
-        "usage" => crate::usage::usage(p.get("force").and_then(Value::as_bool).unwrap_or(false)),
+        "usage" => regente_core::usage::usage(p.get("force").and_then(Value::as_bool).unwrap_or(false)),
 
         // ---------- navegação ----------
         "workspace.select" => {
