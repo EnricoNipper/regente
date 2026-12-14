@@ -34,6 +34,7 @@ fn asset(path: &str) -> Option<(Cow<'static, [u8]>, &'static str)> {
         Some("svg") => "image/svg+xml",
         Some("png") => "image/png",
         Some("woff2") => "font/woff2",
+        Some("ttf") => "font/ttf",
         _ => "application/octet-stream",
     };
     let path = if path == "/" { "/index.html" } else { path };
@@ -57,12 +58,87 @@ fn asset(path: &str) -> Option<(Cow<'static, [u8]>, &'static str)> {
         "/vendor/addon-fit.js" => include_bytes!("../../../ui/vendor/addon-fit.js"),
         "/vendor/addon-webgl.js" => include_bytes!("../../../ui/vendor/addon-webgl.js"),
         "/vendor/addon-web-links.js" => include_bytes!("../../../ui/vendor/addon-web-links.js"),
+        "/vendor/fonts/Outfit-300.ttf" => include_bytes!("../../../ui/vendor/fonts/Outfit-300.ttf"),
+        "/vendor/fonts/Outfit-400.ttf" => include_bytes!("../../../ui/vendor/fonts/Outfit-400.ttf"),
+        "/vendor/fonts/Outfit-500.ttf" => include_bytes!("../../../ui/vendor/fonts/Outfit-500.ttf"),
+        "/vendor/fonts/Outfit-600.ttf" => include_bytes!("../../../ui/vendor/fonts/Outfit-600.ttf"),
+        "/vendor/fonts/JetBrainsMono-400.ttf" => include_bytes!("../../../ui/vendor/fonts/JetBrainsMono-400.ttf"),
+        "/vendor/fonts/JetBrainsMono-500.ttf" => include_bytes!("../../../ui/vendor/fonts/JetBrainsMono-500.ttf"),
         _ => return None,
     };
     Some((Cow::Borrowed(body), mime))
 }
 
+/// Image candidates for the desktop wallpaper: GNOME settings (dark variant first),
+/// then COSMIC's background config (the GNOME keys can be stale there).
+fn wallpaper_paths() -> Vec<String> {
+    let mut out = Vec::new();
+    for key in ["picture-uri-dark", "picture-uri"] {
+        let Ok(res) = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.background", key]).output() else { continue };
+        let raw = String::from_utf8_lossy(&res.stdout);
+        if let Some(path) = raw.trim().trim_matches('\'').strip_prefix("file://") {
+            out.push(percent_decode(path));
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let cfg = std::path::Path::new(&home).join(".config/cosmic/com.system76.CosmicBackground/v1/all");
+        if let Ok(text) = std::fs::read_to_string(cfg) {
+            if let Some(rest) = text.split("Path(\"").nth(1) {
+                if let Some(path) = rest.split('"').next() {
+                    out.push(path.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Desktop wallpaper used as the "fake glass" backdrop. Looked up at request time,
+/// so a wallpaper change shows up on reload. Missing/unsupported -> 404 (solid fallback).
+fn wallpaper() -> Option<(Cow<'static, [u8]>, &'static str)> {
+    for path in wallpaper_paths() {
+        let lower = path.to_ascii_lowercase();
+        let mime = if lower.ends_with(".png") {
+            "image/png"
+        } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+            "image/jpeg"
+        } else if lower.ends_with(".webp") {
+            "image/webp"
+        } else {
+            continue; // XML slideshows and other formats are not supported
+        };
+        if let Ok(bytes) = std::fs::read(&path) {
+            return Some((Cow::Owned(bytes), mime));
+        }
+    }
+    None
+}
+
 fn serve(request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
+    if request.uri().path() == "/wallpaper" {
+        return match wallpaper() {
+            Some((body, mime)) => Response::builder().header(CONTENT_TYPE, mime).body(body).unwrap(),
+            None => Response::builder().status(404).body(Cow::Borrowed(&b"no wallpaper"[..])).unwrap(),
+        };
+    }
     match asset(request.uri().path()) {
         Some((body, mime)) => Response::builder().header(CONTENT_TYPE, mime).body(body).unwrap(),
         None => Response::builder().status(404).body(Cow::Borrowed(&b"not found"[..])).unwrap(),

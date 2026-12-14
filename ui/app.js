@@ -122,6 +122,29 @@
   const ws = () => S.state && (S.state.workspaces.find(w => w.id === S.state.active_workspace) || S.state.workspaces[0]);
   const floor = () => { const w = ws(); return w && (w.floors.find(f => f.id === w.active_floor) || w.floors[0]); };
   const status = id => (S.runtime[id] && S.runtime[id].status) || 'parado';
+  // Client-side clock of when each terminal entered its current state (the daemon
+  // does not send one, so it restarts when the window is reopened).
+  const since = new Map();
+  function trackSince() {
+    const now = Date.now();
+    for (const id of Object.keys(S.runtime)) {
+      const st = status(id), prev = since.get(id);
+      if (!prev || prev.st !== st) since.set(id, { st, at: now });
+    }
+  }
+  // short form for cards: 40s, 12m, 1h 05m
+  const fmtShort = ms => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 60) return `${s}s`;
+    if (s < 3600) return `${Math.floor(s / 60)}m`;
+    return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`;
+  };
+  const fmtElapsed = ms => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 60) return `${s}s`;
+    if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+    return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`;
+  };
   const roleOf = t => t.role && S.state.roles.find(r => r.id === t.role);
   const hexRgb = hex => {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -173,6 +196,44 @@
     return null;
   }
 
+  // ---------- glass look ("fake glass": wallpaper + CSS blur) ----------
+  // Defaults: opacity 0.45, blur 28px. Stored per machine in localStorage.
+  const Glass = {
+    get opacity() { const v = parseFloat(localStorage.getItem('regente.glass.opacity')); return isFinite(v) ? v : 0.45; },
+    get blur() { const v = parseFloat(localStorage.getItem('regente.glass.blur')); return isFinite(v) ? v : 28; },
+    set(opacity, blur) {
+      if (opacity != null) localStorage.setItem('regente.glass.opacity', String(opacity));
+      if (blur != null) localStorage.setItem('regente.glass.blur', String(blur));
+      Glass.apply();
+    },
+    apply() {
+      const a = Glass.opacity, b = Glass.blur, st = document.documentElement.style;
+      st.setProperty('--glass-a', a.toFixed(2));
+      st.setProperty('--glass-pane-a', Math.min(0.94, a + 0.3).toFixed(2));
+      st.setProperty('--glass-idle-a', Math.min(0.9, a + 0.15).toFixed(2));
+      st.setProperty('--glass-blur', `${b}px`);
+      st.setProperty('--glass-blur-pane', `${Math.round(b / 2)}px`);
+    },
+    // Loads the desktop wallpaper served by the app at /wallpaper. If it is missing
+    // the page keeps the solid rgb(37,38,43) background.
+    loadWallpaper() {
+      const img = new Image();
+      img.onload = () => {
+        document.documentElement.style.setProperty('--wallpaper', 'url(/wallpaper)');
+        document.documentElement.dataset.wall = '1';
+      };
+      img.onerror = () => { delete document.documentElement.dataset.wall; };
+      img.src = '/wallpaper?' + Date.now();
+    },
+  };
+  window.RegGlass = Glass;
+  // xterm measures cells when it opens: re-measure once the bundled fonts finish loading
+  document.fonts && document.fonts.addEventListener('loadingdone', () => {
+    for (const v of views.values()) { v.xterm.options.fontFamily = v.xterm.options.fontFamily + ' '; v.xterm.options.fontFamily = v.xterm.options.fontFamily.trim(); v.scheduleFit(); }
+  });
+  Glass.apply();
+  Glass.loadWallpaper();
+
   // ---------- terminais (xterm.js) ----------
   const views = new Map();
   const b64ToBytes = b64 => { const s = atob(b64); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
@@ -185,10 +246,18 @@
       ? { background: '#fbfbfd', foreground: '#1c1c1e', cursor: '#007aff', cursorAccent: '#fff', selectionBackground: 'rgba(0,122,255,.25)',
           black: '#1c1c1e', red: '#d70015', green: '#248a3d', yellow: '#a05a00', blue: '#0040dd', magenta: '#8944ab', cyan: '#0071a4', white: '#8e8e93',
           brightBlack: '#636366', brightRed: '#ff3b30', brightGreen: '#34c759', brightYellow: '#ff9500', brightBlue: '#007aff', brightMagenta: '#af52de', brightCyan: '#32ade6', brightWhite: '#3a3a3c' }
-      : { background: '#121214', foreground: '#f2f2f7', cursor: '#f2f2f7', cursorAccent: '#121214', selectionBackground: 'rgba(10,132,255,.38)',
+      : { background: 'rgba(30,31,35,0)', foreground: '#D4D5DB', cursor: '#F4F4F6', cursorAccent: '#1E1F23', selectionBackground: 'rgba(79,139,255,.35)',
           black: '#1c1c1e', red: '#ff453a', green: '#30d158', yellow: '#ffd60a', blue: '#0a84ff', magenta: '#bf5af2', cyan: '#64d2ff', white: '#d1d1d6',
           brightBlack: '#636366', brightRed: '#ff6961', brightGreen: '#4cd964', brightYellow: '#ffe066', brightBlue: '#409cff', brightMagenta: '#da8fff', brightCyan: '#70d7ff', brightWhite: '#ffffff' };
   }
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    for (const v of views.values()) if (v.zoomed) { v.setZoom(false); e.preventDefault(); break; }
+  }, true);
+
+  // Claude Code footer / status lines that carry no content for the card preview
+  const RICH_FOOTER = /auto mode|shift\+tab|bypass permissions|accept edits on|plan mode on|\? for shortcuts|esc to interrupt|tab to cycle|ctrl\+[a-z] to |← \d+ agents?/i;
 
   class TermView {
     constructor(t) {
@@ -200,16 +269,46 @@
       this.el = h('article', { class: 'term', dataset: { id: t.id } });
       this.head = h('header', { class: 'term-head' });
       this.body = h('div', { class: 'term-body' });
-      this.el.append(this.head, this.body, h('div', { class: 'handle', title: 'Conectar (arraste até outro nó)' }, '+'), h('div', { class: 'resize' }));
+      this.sum = h('span', { class: 'tsum' });
+      this.mini = false; this.zoomed = false;
+      this.miniName = h('div', { class: 'mini-name' });
+      this.miniStat = h('div', { class: 'mini-stat' });
+      this.miniLines = h('div', { class: 'mini-lines' });
+      this.miniView = h('div', { class: 'mini-view' }, this.miniName, this.miniStat, this.miniLines,
+        h('div', { class: 'mini-hint' }, 'clique para abrir'));
+      this.rich = false; this.exitCode = null; this.modelInfo = null;
+      this.rvLines = h('div', { class: 'rv-lines' });
+      this.rvMeta = h('div', { class: 'rv-meta' });
+      this.rvInput = h('input', { class: 'rv-input', type: 'text', placeholder: 'Responder… (Enter envia, Esc cancela)', spellcheck: 'false' });
+      this.rvReply = h('div', { class: 'rv-reply' }, this.rvInput);
+      this.rvInput.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && this.rvInput.value.trim()) {
+          this.send(enc.encode(this.rvInput.value + '\r'));
+          this.rvInput.value = '';
+          this.setReplying(false);
+        } else if (e.key === 'Escape') this.setReplying(false);
+      });
+      this.rvInput.addEventListener('blur', () => { if (!this.rvInput.value) this.setReplying(false); });
+      const act2 = (title, svg, fn) => h('button', { class: 'rv-act', title, onclick: e => { e.stopPropagation(); fn(); }, html: svg });
+      this.rvActions = h('div', { class: 'rv-actions' },
+        act2('Responder rápido', '<svg viewBox="0 0 20 20"><path d="M8 5L3 10l5 5M3 10h9a5 5 0 0 1 5 5v1"/></svg>', () => this.setReplying(true)),
+        act2('Focar neste card', '<svg viewBox="0 0 20 20"><rect x="3" y="3.5" width="9" height="13" rx="2"/><path d="M15 7v6M18 10h-6" transform="translate(-1 0)"/></svg>', () => { if (!this.promote()) this.setZoom(true); }),
+        act2('Ampliar', '<svg viewBox="0 0 20 20"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg>', () => this.setZoom(true)));
+      this.richView = h('div', { class: 'rich-view' }, this.rvLines, this.rvMeta, this.rvReply);
+      this.head.addEventListener('dblclick', e => { if (!e.target.closest('button')) this.setZoom(!this.zoomed); });
+      this.el.append(this.head, this.body, this.miniView, this.richView, this.rvActions, h('div', { class: 'handle', title: 'Conectar (arraste até outro nó)' }, '+'), h('div', { class: 'resize' }));
       this.xterm = new window.Terminal({
         fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'monospace',
-        fontSize: 13, lineHeight: 1.12, cursorBlink: true, scrollback: 8000, allowProposedApi: true,
+        fontSize: 13.5, lineHeight: 1.75, cursorBlink: true, scrollback: 8000, allowProposedApi: true, allowTransparency: true,
         theme: xtermTheme(), macOptionIsMeta: true, rightClickSelectsWord: true,
       });
       this.fit = new window.FitAddon.FitAddon();
       this.xterm.loadAddon(this.fit);
       try { this.xterm.loadAddon(new window.WebLinksAddon.WebLinksAddon((ev, uri) => post({ t: 'open-url', url: uri }))); } catch {}
       this.xterm.open(this.body);
+      // shell integration (OSC 133;D;<code>) gives the last exit code for free, when the shell emits it
+      try { this.xterm.parser.registerOscHandler(133, d => { const m = /^D;(\d+)/.exec(d); if (m) this.exitCode = +m[1]; return false; }); } catch {}
       // WebGL só no Chromium (ou com localStorage regente.webgl=1): no WebKitGTK
       // alguns terminais ficam em branco com ele
       const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
@@ -227,30 +326,31 @@
       this.el.addEventListener('click', e => {
         if (e.target.closest('button, input, .handle, .resize')) return;
         const f = floor();
-        if (!f || f.mode !== 'mosaico' || f.area_mosaico === 'so-mosaico') return;
-        const t = this.t;
-        if (!t) return;
-        const a1 = f.terminals.find(x => x.pinned === 1);
-        if (a1 && a1.id === this.id) return;
-        // vários focos: o clicado vai para a área 1 e os de antes descem uma área
-        const n = { 'dois-focos': 2, 'dois-focos-topo': 2, 'quatro-focos': 4 }[f.area_mosaico] || 1;
-        if (n > 1) {
-          (async () => {
-            const k = t.pinned || n + 1;
-            for (let j = Math.min(k - 1, n - 1); j >= 1; j--) {
-              const x = f.terminals.find(y => y.pinned === j);
-              if (x) await act('pin', { target: x.id, area: j + 1 });
-            }
-            await act('pin', { target: this.id, area: 1 });
-          })().catch(() => {});
-          return;
-        }
-        if (t.pinned) return;
-        act('pin', { target: this.id, area: 1 }).catch(() => {});
+        if (this.mini && !(f && f.mode === 'mosaico' && f.area_mosaico !== 'so-mosaico')) { this.setZoom(true); return; }
+        this.promote();
       });
       this.ro = new ResizeObserver(() => this.scheduleFit());
       this.ro.observe(this.body);
       this.update(t);
+    }
+    // In Mosaico with focus areas: move this terminal to Area 1 (earlier ones step down).
+    // Returns false when nothing was done (not Mosaico, no focus preset, or already focused).
+    promote() {
+      const f = floor();
+      if (!f || f.mode !== 'mosaico' || f.area_mosaico === 'so-mosaico') return false;
+      const t = this.t;
+      if (!t) return false;
+      // how many focus areas the preset shows; a pin above that is not in focus
+      const n = { 'dois-focos': 2, 'dois-focos-topo': 2, 'quatro-focos': 4 }[f.area_mosaico] || 1;
+      if (t.pinned && t.pinned <= n) return false;
+      (async () => {
+        for (let j = n - 1; j >= 1; j--) {
+          const x = f.terminals.find(y => y.pinned === j);
+          if (x) await act('pin', { target: x.id, area: j + 1 });
+        }
+        await act('pin', { target: this.id, area: 1 });
+      })().catch(() => {});
+      return true;
     }
     keyHandler(ev) {
       if (ev.type !== 'keydown') return true;
@@ -269,19 +369,35 @@
       this.el.style.setProperty('--c', hexRgb(t.color));
       const role = roleOf(t);
       const st = status(t.id);
+      // roles as quiet uppercase text (replaces the coloured chips)
+      const roles = [role && role.name, t.maestro && 'Maestro', t.pinned && `Área ${t.pinned}`].filter(Boolean).join(' · ');
       this.head.replaceChildren(
         h('span', { class: 'tdot' }),
         h('span', { class: 'tname', title: t.name }, t.name),
-        role && h('span', { class: 'chip' }, role.name),
-        t.maestro && h('span', { class: 'chip maestro' }, 'Maestro'),
-        t.pinned && h('span', { class: 'chip area' }, `Área ${t.pinned}`),
-        h('span', { class: `tstat ${st}` }, h('i'), STATUS_LABEL[st] || st),
+        roles && h('span', { class: 'trole' }, roles),
+        this.sum,
+        h('span', { class: `tstat ${st}` }, h('i'), this.statText(st)),
+        h('button', { class: 'tbtn', title: 'Ampliar (duplo clique no cabeçalho; Esc volta)', onclick: e => { e.stopPropagation(); this.setZoom(!this.zoomed); } },
+          h('svg', { viewBox: '0 0 20 20', html: '<path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' })),
         h('button', { class: 'tbtn', title: 'Opções', onclick: e => { e.stopPropagation(); termMenu(t.id, e.currentTarget); } },
           h('svg', { viewBox: '0 0 20 20', html: '<circle cx="5" cy="10" r="1.3" fill="currentColor"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/>' })),
       );
       this.el.classList.toggle('pinned', !!t.pinned);
+      this.refreshSummary();
       this.el.classList.toggle('attn', st === 'atencao');
       this.markStatus(st);
+    }
+    // right-hand label: waiting -> "Aguardando você", idle -> "ocioso", else elapsed time
+    statText(st) {
+      if (this.rich) {
+        const x = since.get(this.id), t = x ? fmtShort(Date.now() - x.at) : '';
+        if (st === 'atencao') return `aguardando você${t ? ' há ' + t : ''}`;
+        if (st === 'ocioso') return `ocioso${t ? ' há ' + t : ''}`;
+        if (st === 'trabalhando') return `trabalhando${t ? ' ' + t : ''}`;
+      }
+      if (st === 'atencao') return 'Aguardando você';
+      if (st === 'trabalhando') { const x = since.get(this.id); return x ? fmtElapsed(Date.now() - x.at) : 'trabalhando'; }
+      return STATUS_LABEL[st] || st;
     }
     markStatus(st) {
       for (const c of [...this.el.classList]) if (c.startsWith('st-')) this.el.classList.remove(c);
@@ -290,9 +406,143 @@
     setStatus() {
       const st = status(this.id);
       const s = this.head.querySelector('.tstat');
-      if (s) { s.className = `tstat ${st}`; s.lastChild.textContent = STATUS_LABEL[st] || st; }
+      if (s) { s.className = `tstat ${st}`; s.lastChild.textContent = this.statText(st); }
       this.el.classList.toggle('attn', st === 'atencao');
       this.markStatus(st);
+      this.miniStat.textContent = STATUS_LABEL[st] || st;
+      if (this.rich && st !== this.richSt) this.renderRich();
+    }
+    // últimas linhas com texto (ignora bordas de TUI e linhas vazias)
+    lastLines(n) {
+      const out = [], b = this.xterm.buffer.active;
+      for (let i = b.length - 1; i >= 0 && out.length < n && i > b.length - 400; i--) {
+        const raw = b.getLine(i)?.translateToString(true) || '';
+        const txt = raw.replace(/[\s─-╿▀-▟]+/g, ' ').trim();
+        if (txt.length < 2) continue;
+        out.unshift(raw.replace(/^[\s│┃║]+|[\s│┃║]+$/g, ''));
+      }
+      return out;
+    }
+    // ---- rich card (idle / waiting panels shown as a preview) ----
+    // Reads the terminal buffer and returns {lines, meta}. Lines are logical (wrapped
+    // rows joined), without TUI borders, the Claude Code footer or the empty prompt.
+    analyze(waiting) {
+      const b = this.xterm.buffer.active, total = b.length;
+      const rows = [];
+      for (let i = Math.max(0, total - 300); i < total; i++) {
+        const l = b.getLine(i);
+        if (l) rows.push({ wrapped: l.isWrapped, text: l.translateToString(false) });
+      }
+      const logical = [];
+      for (const r of rows) {
+        if (r.wrapped && logical.length) logical[logical.length - 1] += r.text;
+        else logical.push(r.text);
+      }
+      const raw = logical.map(x => x.replace(/\s+$/, ''));
+      const lines = [];
+      for (let l of raw) {
+        l = l.replace(/^[\s│┃║|]+|[\s│┃║|]+$/g, '');
+        if (!l || /^[\s\u2500-\u257f\u2580-\u259f]*$/.test(l)) continue;
+        if (RICH_FOOTER.test(l)) continue;
+        if (!waiting && /^[>❯›]/.test(l)) continue;       // empty prompt / echoed input
+        if (/[$#%]\s*$/.test(l) && !/\s[$#%]\s+\S/.test(l)) continue; // bare shell prompt
+        l = l.replace(/^[●⏺⎿✻✽✢✳∗⏵·]+\s*/, '');
+        if (l && lines[lines.length - 1] !== l) lines.push(l);
+      }
+      const meta = {};
+      // model / effort: banner near the top, or a status line near the bottom
+      if (!this.modelInfo) {
+        const head = [];
+        for (let i = 0; i < Math.min(total, 80); i++) head.push(b.getLine(i)?.translateToString(true) || '');
+        const text = head.join('\n') + '\n' + raw.slice(-12).join('\n');
+        const m = /\b(Opus|Sonnet|Haiku)\s*(\d+(?:\.\d+)?)/i.exec(text);
+        const e = /\b(low|medium|high|xhigh|max)\s+effort\b|effort[:\s]+(low|medium|high|xhigh|max)\b/i.exec(text);
+        if (m) this.modelInfo = `${m[1]} ${m[2]}${e ? ' · ' + (e[1] || e[2]) : ''}`.toUpperCase();
+      }
+      if (this.modelInfo) meta.model = this.modelInfo;
+      const ag = /(\d+)\s+agents?\b/i.exec(raw.slice(-8).join('\n'));
+      if (ag) meta.agents = `${ag[1]} ${+ag[1] === 1 ? 'agent' : 'agents'}`;
+      const isAgent = /claude|codex|gemini|aider|opencode|amp\b|cursor-agent/i.test(this.t.command || '');
+      if (!isAgent) {
+        for (let i = raw.length - 1; i >= 0; i--) {
+          const m = /[$#%❯]\s+(\S.*)$/.exec(raw[i]);
+          if (m) { meta.cmd = m[1].trim(); break; }
+        }
+        if (this.exitCode != null) meta.exit = this.exitCode;
+      }
+      return { lines, meta };
+    }
+    setRich(on, r) {
+      const was = this.rich;
+      this.rich = !!on;
+      this.el.classList.toggle('rich', this.rich);
+      if (this.rich) { this.richW = r.w; this.richH = r.h; this.renderRich(); }
+      else if (was) this.setReplying(false);
+      if (was !== this.rich) this.setStatus();
+    }
+    setReplying(on) {
+      this.el.classList.toggle('replying', !!on);
+      if (on) setTimeout(() => this.rvInput.focus(), 0);
+    }
+    renderRich() {
+      if (!this.rich || !this.t) return;
+      const st = status(this.id);
+      this.richSt = st;
+      const waiting = st === 'atencao';
+      const { lines, meta } = this.analyze(waiting);
+      // how many preview rows fit: header 40px, meta row 28px, paddings 14px, 18px per row
+      const rowsFit = Math.max(1, Math.min(8, Math.floor(((this.richH || 96) - 40 - 28 - 14) / 18)));
+      const cpl = Math.max(20, Math.floor(((this.richW || 300) - 44) / 7.2)); // 12px mono ~ 7.2px/char
+      const pick = [];
+      let used = 0;
+      for (let i = lines.length - 1; i >= 0 && used < rowsFit; i--) {
+        const need = Math.max(1, Math.ceil(lines[i].length / cpl));
+        if (used + need > rowsFit) {
+          if (!pick.length) pick.unshift('…' + lines[i].slice(-(rowsFit * cpl - 1))); // one long line: keep its end
+          break;
+        }
+        pick.unshift(lines[i]);
+        used += need;
+      }
+      this.rvLines.className = 'rv-lines' + (waiting ? ' waiting' : '');
+      this.rvLines.replaceChildren(...(pick.length ? pick.map(l => h('div', {}, l)) : [h('div', { class: 'rv-empty' }, 'sem saída ainda')]));
+      const dirName = ((this.t.dir || '').replace(/\/+$/, '').split('/').pop()) || '';
+      const f = floor();
+      const chips = [
+        dirName && ['dir', dirName], f && f.branch && ['branch', '⎇ ' + f.branch],
+        meta.model && ['model', meta.model], meta.agents && ['agents', meta.agents],
+        meta.cmd && ['cmd', '$ ' + meta.cmd], meta.exit != null && ['exit' + (meta.exit ? ' bad' : ''), 'exit ' + meta.exit],
+      ].filter(Boolean);
+      this.rvMeta.replaceChildren(...chips.map(([k, v]) => h('span', { class: 'rv-chip ' + k, title: v }, v)));
+    }
+    refreshSummary() {
+      if (!this.t) return;
+      if (this.rich) this.renderRich();
+      if (!this.mini) return;
+      const lines = this.lastLines(this.mini ? 4 : 1);
+      this.sum.textContent = lines.length ? lines[lines.length - 1] : '';
+      this.sum.title = this.sum.textContent;
+      this.miniName.textContent = this.t.name;
+      this.miniStat.textContent = STATUS_LABEL[status(this.id)] || '';
+      this.miniLines.replaceChildren(...lines.map(l => h('div', {}, l)));
+    }
+    setMini(on) {
+      on = !!on && !this.zoomed;
+      if (on === this.mini) return;
+      this.mini = on;
+      this.el.classList.toggle('mini', on);
+      this.refreshSummary();
+      if (!on) this.scheduleFit();
+    }
+    setZoom(on) {
+      if (on === this.zoomed) return;
+      if (on) for (const v of views.values()) if (v !== this && v.zoomed) v.setZoom(false);
+      this.zoomed = on;
+      this.el.classList.toggle('zoomed', on);
+      if (on) { this.mini = false; this.el.classList.remove('mini'); this.xterm.focus(); }
+      else if (this.lastMini) this.setMini(true);
+      this.scheduleFit();
+      setTimeout(() => this.doFit(), 250);
     }
     async attach() {
       if (this.attaching) return;
@@ -324,6 +574,8 @@
       if (seq && seq <= this.seq) return;
       this.seq = seq || this.seq;
       this.xterm.write(b64ToBytes(b64));
+      clearTimeout(this.sumTimer);
+      this.sumTimer = setTimeout(() => this.refreshSummary(), 500);
     }
     showError(msg) {
       this.overlay(h('div', {}, h('p', {}, msg), h('button', { class: 'gray-btn', onclick: () => act('term.restart', { id: this.id }).then(() => this.reattach()) }, 'Reiniciar')));
@@ -337,10 +589,17 @@
       this.fitTimer = setTimeout(() => this.doFit(), 70);
     }
     doFit() {
-      if (!this.body.isConnected || this.el.classList.contains('collapsed')) return;
+      if (!this.body.isConnected || (this.el.classList.contains('collapsed') && !this.zoomed) || this.mini) return;
       try {
-        const dims = this.fit.proposeDimensions();
+        let dims = this.fit.proposeDimensions();
         if (!dims || !isFinite(dims.cols) || dims.cols < 2) return;
+        // terminal pequeno: reduz a fonte para manter ~80 colunas e evitar quebra de linhas
+        const base = this.baseFs || 13.5, cur = this.xterm.options.fontSize;
+        const want = Math.round(Math.max(8, Math.min(base, cur * dims.cols / 80)) * 2) / 2;
+        if (want !== cur) {
+          this.xterm.options.fontSize = want;
+          dims = this.fit.proposeDimensions() || dims;
+        }
         const cols = Math.max(10, dims.cols), rows = Math.max(3, dims.rows);
         if (cols !== this.xterm.cols || rows !== this.xterm.rows) this.xterm.resize(cols, rows);
         if (this.attached && (cols !== this.cols || rows !== this.rows)) {
@@ -705,8 +964,9 @@
   }
 
   function renderToolbar(w, f) {
-    $('#floorTitle').textContent = f.name;
+    $('#floorTitle').textContent = w.floors.length > 1 ? `${w.name} · ${f.name}` : w.name;
     $('#floorSub').textContent = `${w.name} · ${f.term_dir ? '📌 ' + f.term_dir : f.dir}${f.branch ? ' · ⎇ ' + f.branch : ''}`;
+    $('#floorPick').title = $('#floorSub').textContent;
     $('#floorPick').title = `${w.name} › ${f.name} · ${f.terminals.length} terminais · clique para trocar`;
     const seg = $('#modeSeg');
     for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === f.mode);
@@ -754,13 +1014,19 @@
     for (const v of views.values()) v.el.classList.toggle('focused', v.id === S.focused);
   }
 
+  // Idle terminals, and ones waiting for the user that are not focused, become preview cards.
+  const cardState = t => {
+    const st = status(t.id);
+    return st === 'ocioso' || (st === 'atencao' && !t.pinned && S.focused !== t.id);
+  };
+
   function layoutTiles(f, modeChanged) {
     const tiles = $('#tiles');
     let inner = tiles.querySelector('.tiles-inner');
     if (!inner) { inner = h('div', { class: 'tiles-inner' }); tiles.append(inner); }
     const W = tiles.clientWidth, H = tiles.clientHeight;
     if (!W || !H) return;
-    const list = [...ordered(f), ...f.portals.map((pt, i) => ({ id: pt.id, size_mosaico: '2x1', size_colmeia: 'normal', pinned: null, order: 1e6 + i, portal: true }))];
+    const list = [...ordered(f).map(t => ({ ...t, idle: f.mode === 'mosaico' && cardState(t), attn: status(t.id) === 'atencao' })), ...f.portals.map((pt, i) => ({ id: pt.id, size_mosaico: '2x1', size_colmeia: 'normal', pinned: null, order: 1e6 + i, portal: true }))];
     const engine = f.mode === 'colmeia' ? window.RegLayout.colmeia : window.RegLayout.mosaico;
     const preset = f.mode === 'colmeia' ? f.area_colmeia : f.area_mosaico;
     const res = engine(W, H, list, preset);
@@ -779,6 +1045,7 @@
         r = { x: c.x + 20, y: c.y + 20, w: c.w - 40, h: c.h - 40, peek: true };
       }
       v.el.classList.toggle('collapsed', !!r.collapsed && S.peek !== t.id);
+      v.setRich(!!r.rich, r);
       v.el.classList.toggle('center', !!r.center);
       v.el.classList.toggle('hex', !!r.hex);
       v.el.style.zIndex = r.peek ? 25 : r.center ? 2 : '';
@@ -788,8 +1055,10 @@
       v.el.style.height = Math.round(r.h) + 'px';
       if (v.el.style.transition === 'none') requestAnimationFrame(() => requestAnimationFrame(() => { v.el.style.transition = ''; }));
       if (t.portal) continue;
-      const fs = r.fs || 13;
-      if (v.xterm.options.fontSize !== fs) v.xterm.options.fontSize = fs;
+      const fs = r.fs || 13.5;
+      v.baseFs = fs;
+      v.lastMini = !r.collapsed && !r.hex && (r.w < 340 || r.h < 130);
+      v.setMini(v.lastMini);
       v.scheduleFit();
       setTimeout(() => { v.doFit(); v.xterm.refresh(0, v.xterm.rows - 1); }, modeChanged ? 560 : 520);
     }
@@ -797,10 +1066,18 @@
 
   function renderStatuses() {
     if (!S.state) return;
+    trackSince();
+    const fl = floor();
+    if (fl && fl.mode === 'mosaico') {
+      const sig = fl.terminals.filter(cardState).map(t => t.id + status(t.id)).join();
+      if (sig !== S.idleSig) { S.idleSig = sig; layoutTiles(fl); }
+    }
     for (const v of views.values()) v.setStatus();
     renderSidebar(ws(), floor());
     renderIsland();
   }
+
+  setInterval(() => { if (S.state) for (const v of views.values()) v.setStatus(); }, 5000);
 
   // ---------- a ilha ----------
   function islandSummary() {
@@ -813,13 +1090,13 @@
   function renderIsland(open) {
     const isl = $('#island');
     const { all, working, attn } = islandSummary();
-    let text;
-    if (attn.length === 1) text = `${attn[0].t.name} precisa de você`;
-    else if (attn.length > 1) text = `${attn.length} precisam de você`;
-    else if (working.length) text = `${working.length} trabalhando`;
-    else text = all.length ? 'Tudo calmo' : 'Regente';
-    $('#islandText').textContent = text;
-    $('#islandDots').replaceChildren(...working.slice(0, 5).map(() => h('i', { class: 'w' })), ...attn.slice(0, 3).map(() => h('i', { class: 'a' })));
+    const wEl = (cls, n, label) => h('span', { class: `isum ${cls}` }, h('i'), `${n} ${label}`);
+    const parts = [];
+    if (working.length) parts.push(wEl('w', working.length, 'trabalhando'));
+    if (attn.length) parts.push(wEl('a', attn.length, 'aguardando você'));
+    if (!parts.length) parts.push(h('span', { class: 'isum' }, all.length ? 'tudo calmo' : 'sem terminais'));
+    $('#islandText').replaceChildren(...parts);
+    $('#islandDots').replaceChildren();
     isl.classList.toggle('attn', attn.length > 0);
     const panel = $('#islandPanel');
     if (open) panel.hidden = false;
@@ -1605,7 +1882,7 @@
   });
   $('#tiles').addEventListener('click', e => {
     const el = e.target.closest('.term.collapsed');
-    if (el && !e.target.closest('button')) { S.peek = el.dataset.id; layoutTiles(floor()); setTimeout(() => views.get(el.dataset.id)?.focus(), 400); }
+    if (el && !e.target.closest('button, input')) { S.peek = el.dataset.id; layoutTiles(floor()); setTimeout(() => views.get(el.dataset.id)?.focus(), 400); }
     else if (S.peek && !e.target.closest(`.term[data-id="${S.peek}"]`)) { S.peek = null; layoutTiles(floor()); }
   });
 

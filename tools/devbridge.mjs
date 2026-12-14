@@ -7,6 +7,7 @@ import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -47,6 +48,27 @@ connect();
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/wallpaper') {
+    // same lookup as the app: GNOME dark wallpaper first, then the light one
+    for (const key of ['picture-uri-dark', 'picture-uri']) {
+      try {
+        const uri = execFileSync('gsettings', ['get', 'org.gnome.desktop.background', key]).toString().trim().replace(/^'|'$/g, '');
+        if (!uri.startsWith('file://')) continue;
+        const f = decodeURIComponent(uri.slice(7));
+        const type = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(f).toLowerCase()];
+        if (!type) continue;
+        const body = fs.readFileSync(f);
+        res.writeHead(200, { 'content-type': type });
+        return res.end(body);
+      } catch {}
+    }
+    try {
+      const m = /Path\("([^"]+)"\)/.exec(fs.readFileSync(path.join(os.homedir(), '.config/cosmic/com.system76.CosmicBackground/v1/all'), 'utf8'));
+      const type = m && { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(m[1]).toLowerCase()];
+      if (type) { const body = fs.readFileSync(m[1]); res.writeHead(200, { 'content-type': type }); return res.end(body); }
+    } catch {}
+    res.writeHead(404); return res.end('no wallpaper');
+  }
   if (url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     res.write(`data: ${JSON.stringify({ kind: 'daemon', ok: !!(sock && !sock.connecting) })}\n\n`);

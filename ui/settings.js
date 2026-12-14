@@ -421,11 +421,24 @@
     const detail = detailPane();
     const theme = segmented([['dark', 'Escuro'], ['light', 'Claro'], ['auto', 'Automático']], S.state.theme, v => act('settings.set', { theme: v }));
     const stats = switchEl(S.state.stats_log, v => act('settings.set', { stats_log: v }, v ? 'Registrando trocas de modo e focos' : 'Registro desligado'));
+    // glass look: opacity and blur are stored on this machine (localStorage)
+    const G = window.RegGlass;
+    const slider = (min, max, step, val, fmt, onInput) => {
+      const out = h('span', { class: 'mono', style: { minWidth: '48px', textAlign: 'right' } }, fmt(val));
+      const inp = h('input', { type: 'range', min, max, step, value: val, class: 'glass-range' });
+      inp.addEventListener('input', () => { const v = parseFloat(inp.value); out.textContent = fmt(v); onInput(v); });
+      return h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, inp, out);
+    };
+    const glass = G ? [
+      row('Opacidade', slider(0.2, 0.95, 0.05, G.opacity, v => v.toFixed(2), v => G.set(v, null))),
+      row('Desfoque', slider(0, 60, 2, G.blur, v => `${v}px`, v => G.set(null, v))),
+    ] : [];
     const pre = h('pre', { class: 'stats' }, 'Carregando…');
     const load = () => R().rpc('stats', {}).then(r => { pre.textContent = r.text; }).catch(e => { pre.textContent = e.message; });
     load();
     detail.append(
       ...group('Aparência', [row('Tema', theme)]),
+      ...group('Vidro', glass, 'Só no tema escuro. Usa o papel de parede do sistema como fundo da janela; sem ele, o fundo fica sólido.'),
       ...group('Comparar mosaico e colmeia', [row('Registrar uso em stats.jsonl', stats)], 'Grava só horários de troca de modo, focos e fixações. Nunca grava o conteúdo dos terminais.'),
       h('div', { class: 'group-title' }, 'Andar atual'), pre,
       h('div', { class: 'detail-actions' }, h('span', { class: 'spacer' }), h('button', { class: 'gray-btn', onclick: load }, 'Atualizar')),

@@ -93,7 +93,7 @@
   }
 
   function mosaico(W, H, terms, preset) {
-    const pad = 8, gap = 8;
+    const pad = 12, gap = 12;
     const rects = {};
     let box = { x: pad, y: pad, w: W - 2 * pad, h: H - 2 * pad };
     const a1 = terms.find(t => t.pinned === 1);
@@ -106,7 +106,7 @@
     if (preset !== 'so-mosaico' && (a1 || ((a2 || a3 || a4) && (two || four)))) {
       const focus = four ? [a1, a2, a3, a4].filter(Boolean) : two ? [a1, a2].filter(Boolean) : [a1].filter(Boolean);
       rest = terms.filter(t => !focus.includes(t));
-      const share = rest.length ? (two || four ? 0.62 : 0.6) : 1;
+      const share = rest.length ? (two || four ? 0.62 : 0.608) : 1; // 0.608 = 1.55fr / (1.55fr + 1fr)
       if (preset === 'foco-topo' || preset === 'dois-focos-topo') {
         const fh = rest.length ? Math.round(box.h * 0.58) : box.h;
         if (focus.length === 2) {
@@ -133,7 +133,59 @@
         box = { x: box.x + fw + gap, y: box.y, w: box.w - fw - gap, h: box.h };
       }
     }
-    const packed = pack(rest, box, gap);
+    // Idle panels shrink to a 48px row (two per line) at the bottom of the side column.
+    // Skipped when nothing else would be on screen, so the view is never an empty stage.
+    const hasFocus = rest !== terms;
+    let active = rest, idle = [];
+    if (hasFocus || rest.some(t => !t.idle)) {
+      active = rest.filter(t => !t.idle);
+      idle = rest.filter(t => t.idle);
+    }
+    if (idle.length) {
+      idle = idle.slice().sort((x, y) => (x.attn ? 0 : 1) - (y.attn ? 0 : 1)); // waiting first
+      // Rich preview cards share the column height (96..260px each). One or two per row
+      // depending on which fills more height, two only if each card stays >= 300px wide.
+      const RICH_MIN = 96, RICH_MAX = 260, ACTIVE_MIN = 120, COMPACT_H = 48;
+      const n = idle.length;
+      const plan = (C, avail) => {
+        const rows = Math.ceil(n / C);
+        const rowH = Math.min(RICH_MAX, (avail - (rows - 1) * gap) / rows);
+        return { C, rows, rowH, band: rows * rowH + (rows - 1) * gap };
+      };
+      // with live panels above, cards get at most ~45% of the column
+      const avail = active.length ? Math.min(box.h - gap - ACTIVE_MIN, Math.round(box.h * 0.45)) : box.h;
+      const cands = [1];
+      if ((box.w - gap) / 2 >= 300 && n > 1) cands.push(2);
+      const fit = cands.map(C => plan(C, avail)).filter(c => c.rowH >= RICH_MIN);
+      let bandH, place;
+      if (fit.length) {
+        const best = fit.reduce((a, c) => (c.band > a.band + 1 ? c : a)); // ties keep the first (1 per row)
+        const cw = (box.w - (best.C - 1) * gap) / best.C;
+        bandH = best.band;
+        place = (t, i) => {
+          const col = i % best.C, row = Math.floor(i / best.C);
+          const wide = best.C === 2 && n % 2 === 1 && i === n - 1;
+          return { x: box.x + (wide ? 0 : col * (cw + gap)), y: 0, rowY: row * (best.rowH + gap), w: wide ? box.w : cw, h: best.rowH, rich: true };
+        };
+      } else {
+        // too many for rich cards: compact 48px rows, two per line
+        const rows = Math.ceil(n / 2);
+        const cw = (box.w - gap) / 2;
+        bandH = rows * COMPACT_H + (rows - 1) * gap;
+        place = (t, i) => {
+          const wide = n % 2 === 1 && i === n - 1;
+          return { x: box.x + (wide ? 0 : (i % 2) * (cw + gap)), y: 0, rowY: Math.floor(i / 2) * (COMPACT_H + gap), w: wide ? box.w : cw, h: COMPACT_H, rich: false };
+        };
+      }
+      const top = active.length ? box.y + box.h - bandH : box.y;
+      idle.forEach((t, i) => {
+        const p = place(t, i);
+        rects[t.id] = { x: p.x, y: top + p.rowY, w: p.w, h: p.h, collapsed: true, idle: true, rich: p.rich };
+      });
+      if (active.length) box = { x: box.x, y: box.y, w: box.w, h: Math.max(ACTIVE_MIN, box.h - bandH - gap) };
+      else box = { x: box.x, y: box.y + bandH + gap, w: box.w, h: Math.max(0, box.h - bandH - gap) };
+    }
+    const packed = pack(active, box, gap);
     Object.assign(rects, packed.rects);
     return { rects, height: Math.max(H, packed.height + pad) };
   }
