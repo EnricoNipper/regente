@@ -837,7 +837,6 @@ pre.stats { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tstat i { display: none; }
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tstat.atencao, [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tstat.ocioso, [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tstat.parado, [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tstat.encerrado { font-size: 10px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: #8C8D96; }
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tstat.atencao { color: #E8B97A; }
-[data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tsum + .tstat { margin-left: 0; }
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tbtn { opacity: .55; }
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term-head .tbtn:hover { opacity: 1; background: rgba(255, 255, 255, .08); }
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term-body { padding: 4px 12px 12px 22px; }
@@ -852,6 +851,8 @@ pre.stats { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term.collapsed .tname { font-size: 14px; font-weight: 400; color: #C4C5CC; }
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term.collapsed .trole, [data-theme="dark"] body:not([data-mode="colmeia"]) .term.collapsed .tsum { display: none; }
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term.collapsed .tstat { font-size: 10px; margin-left: auto; gap: 0; }
+/* keep the options button reachable on idle lines: shown on hover */
+body:not([data-mode="colmeia"]) .term.collapsed:not(.rich):hover .tbtn[title="Opções"] { display: grid; }
 
 /* mini mode and zoom on top of the new look */
 [data-theme="dark"] body:not([data-mode="colmeia"]) .term.mini .mini-view { inset: 44px 0 0 0; background: transparent; }

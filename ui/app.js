@@ -15,10 +15,11 @@
   }
   const $ = (sel, el = document) => el.querySelector(sel);
   const h = (tag, attrs = {}, ...kids) => {
-    const el = document.createElement(tag);
+    // svg must live in the SVG namespace, otherwise its children are never drawn
+    const el = tag === 'svg' ? document.createElementNS('http://www.w3.org/2000/svg', 'svg') : document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
       if (v == null || v === false) continue;
-      if (k === 'class') el.className = v;
+      if (k === 'class') el.setAttribute('class', v);
       else if (k === 'html') el.innerHTML = v;
       else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
       else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
@@ -294,9 +295,13 @@
       this.rvActions = h('div', { class: 'rv-actions' },
         act2('Responder rápido', '<svg viewBox="0 0 20 20"><path d="M8 5L3 10l5 5M3 10h9a5 5 0 0 1 5 5v1"/></svg>', () => this.setReplying(true)),
         act2('Focar neste card', '<svg viewBox="0 0 20 20"><rect x="3" y="3.5" width="9" height="13" rx="2"/><path d="M15 7v6M18 10h-6" transform="translate(-1 0)"/></svg>', () => { if (!this.promote()) this.setZoom(true); }),
-        act2('Ampliar', '<svg viewBox="0 0 20 20"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg>', () => this.setZoom(true)));
+        act2('Ampliar', '<svg viewBox="0 0 20 20"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg>', () => this.setZoom(true)),
+        h('button', { class: 'rv-act', title: 'Opções', onclick: e => { e.stopPropagation(); termMenu(this.id, e.currentTarget); },
+          html: '<svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.3" fill="currentColor" stroke="none"/></svg>' }));
       this.richView = h('div', { class: 'rich-view' }, this.rvLines, this.rvMeta, this.rvReply);
       this.head.addEventListener('dblclick', e => { if (!e.target.closest('button')) this.setZoom(!this.zoomed); });
+      // right-click on the header opens the terminal menu in every state (collapsed cards hide the ••• button)
+      this.head.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); termMenu(this.id, { x: e.clientX, y: e.clientY }); });
       this.el.append(this.head, this.body, this.miniView, this.richView, this.rvActions, h('div', { class: 'handle', title: 'Conectar (arraste até outro nó)' }, '+'), h('div', { class: 'resize' }));
       this.xterm = new window.Terminal({
         fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'monospace',
