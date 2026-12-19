@@ -105,9 +105,11 @@ fn start_daemon() {
     let log_dir = paths::data_dir();
     let _ = std::fs::create_dir_all(&log_dir);
     let log = std::fs::OpenOptions::new().create(true).append(true).open(log_dir.join("regented.log"));
-    // o daemon é o próprio executável com `daemon run`
-    let exe = std::env::current_exe().unwrap_or_else(|_| "regente".into());
-    let mut cmd = std::process::Command::new(exe);
+    // The daemon is this same executable with `daemon run`. In an AppImage that is
+    // `$APPIMAGE daemon run`, with a mount of its own: the window's mount goes away when
+    // the window closes. It also gets the user's environment and working directory back.
+    let mut cmd = std::process::Command::new(paths::self_exe());
+    paths::host_command(&mut cmd);
     cmd.args(["daemon", "run"]).stdin(std::process::Stdio::null()).process_group(0);
     if let Ok(log) = log {
         if let Ok(err) = log.try_clone() {
@@ -172,7 +174,12 @@ fn open_url(url: &str) {
         eprintln!("regente-app: link recusado: {url}");
         return;
     }
-    let _ = std::process::Command::new("xdg-open").arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+    // without the AppImage's GTK/GIO variables, which would break the browser
+    let _ = paths::host_command(&mut std::process::Command::new("xdg-open"))
+        .arg(url)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
 }
 
 /// Posição do ponteiro na tela, para começar a arrastar/redimensionar a janela.

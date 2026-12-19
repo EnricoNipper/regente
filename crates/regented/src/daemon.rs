@@ -96,7 +96,8 @@ impl Daemon {
             pending_asks: Vec::new(),
             ui_calls: HashMap::new(),
             next_ui_call: 1,
-            cli_path: find_cli(),
+            // the Regente executable itself (in an AppImage, the .AppImage file)
+            cli_path: paths::self_exe(),
             dirty: true,
             last_status: Value::Null,
             started: Instant::now(),
@@ -219,7 +220,8 @@ impl Daemon {
         if let Ok(home) = std::env::var("REGENTE_HOME") {
             env.push(("REGENTE_HOME".into(), home));
         }
-        let path = std::env::var("PATH").unwrap_or_default();
+        // the user's PATH (from before the AppImage, when running from one)
+        let path = paths::host_var("PATH").map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         env.push(("PATH".into(), format!("{}:{path}", paths::shim_dir().display())));
         env.push(("REGENTE_SHIM".into(), paths::shim_dir().display().to_string()));
         let hub_out = hub.clone();
@@ -319,7 +321,7 @@ impl Daemon {
         let title = title.to_string();
         let body = body.to_string();
         std::thread::spawn(move || {
-            let _ = std::process::Command::new("gdbus")
+            let _ = paths::host_command(&mut std::process::Command::new("gdbus"))
                 .args([
                     "call", "--session", "--dest", "org.freedesktop.Notifications",
                     "--object-path", "/org/freedesktop/Notifications",
@@ -331,19 +333,6 @@ impl Daemon {
                 .status();
         });
     }
-}
-
-/// O próprio executável do Regente (o daemon roda dentro dele). Num AppImage,
-/// `current_exe` aponta para a montagem temporária; o arquivo de verdade vem em
-/// `$APPIMAGE`.
-fn find_cli() -> PathBuf {
-    if let Some(p) = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.exists()) {
-        return p;
-    }
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.canonicalize().ok())
-        .unwrap_or_else(|| PathBuf::from("regente"))
 }
 
 /// Cria `maestri` e `regente` na pasta de atalhos que vai no PATH dos terminais.

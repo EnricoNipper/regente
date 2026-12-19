@@ -1507,6 +1507,7 @@ dependencies = [
 name = "regente-core"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
  "serde_yaml_ng",

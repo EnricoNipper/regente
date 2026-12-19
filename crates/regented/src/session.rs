@@ -5,6 +5,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use regente_core::paths;
 
 /// Histórico guardado para reabrir a interface sem perder a tela.
 const SCROLLBACK_BYTES: usize = 512 * 1024;
@@ -130,6 +131,14 @@ pub fn spawn(
     for (k, _) in std::env::vars() {
         if k.starts_with("MAESTRI_") {
             cmd.env_remove(&k);
+        }
+    }
+    // from an AppImage, the shell gets the user's environment back (without the
+    // package's GTK/GIO variables, which would break system programs)
+    for (k, v) in paths::host_env() {
+        match v {
+            Some(v) => cmd.env(k, v),
+            None => cmd.env_remove(k),
         }
     }
     cmd.env("TERM", "xterm-256color");

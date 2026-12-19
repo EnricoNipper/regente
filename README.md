@@ -21,7 +21,31 @@ argumentos.
 
 Tudo é um executável só (`target/release/regente`, ~3,5 MB). Ele precisa do GTK 3 e
 do WebKitGTK 4.1 instalados (`libgtk-3-0` e `libwebkit2gtk-4.1-0`), que já vêm na
-maioria das distros com GNOME.
+maioria das distros com GNOME. O AppImage leva os dois junto.
+
+### AppImage
+
+Um arquivo só, para quem não quer instalar nada. Roda no Ubuntu 22.04 ou mais novo,
+mesmo sem GTK nem WebKitGTK:
+
+```bash
+./packaging/build-appimage.sh     # gera dist/Regente-x86_64.AppImage (~84 MB); só precisa do Docker
+chmod +x Regente-x86_64.AppImage
+./Regente-x86_64.AppImage         # abre a janela; com argumentos é a CLI (./Regente-x86_64.AppImage list)
+```
+
+- O build roda num container `ubuntu:22.04` (`target/jammy` separado do build do
+  host). Usa o `linuxdeploy` e o `linuxdeploy-plugin-gtk` do Tauri, baixados em
+  `target/appimage/tools` e conferidos por SHA-256.
+- Para rodar, precisa do `libfuse2` (`sudo apt install libfuse2`; no 24.04 o pacote
+  se chama `libfuse2t64`). Sem ele, use `./Regente-x86_64.AppImage --appimage-extract-and-run`.
+  Fontes, EGL/Mesa e X11 vêm do sistema, como em todo AppImage.
+- A janela sobe o daemon com o próprio arquivo (`Regente-x86_64.AppImage daemon run`),
+  e o `maestri` dos terminais aponta para ele. Feche o Regente (`… daemon stop`)
+  antes de mover ou trocar o arquivo.
+- Testes: `packaging/appimage/smoke-test.sh` roda no host, sob Xvfb e com um
+  `REGENTE_HOME` temporário. `packaging/appimage/test-jammy.sh [--fuse]` roda num
+  Ubuntu 22.04 limpo.
 
 ## Como é feito
 

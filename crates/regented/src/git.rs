@@ -5,8 +5,10 @@
 use std::path::Path;
 use std::process::Command;
 
+use regente_core::paths;
+
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+    let out = paths::host_command(&mut Command::new("git"))
         .arg("-C")
         .arg(dir)
         .args(args)

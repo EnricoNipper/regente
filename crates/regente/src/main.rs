@@ -129,16 +129,6 @@ fn main() {
     std::process::exit(code);
 }
 
-/// Este executável (num AppImage, o arquivo `.AppImage`, que continua existindo
-/// depois que a janela fecha).
-fn self_exe() -> std::path::PathBuf {
-    std::env::var_os("APPIMAGE")
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.exists())
-        .or_else(|| std::env::current_exe().ok())
-        .unwrap_or_else(|| "regente".into())
-}
-
 /// Conecta; sobe o daemon se ele não estiver rodando.
 fn connect() -> Result<Client, String> {
     if let Ok(c) = Client::connect() {
@@ -156,7 +146,8 @@ fn start_daemon() -> Result<(), String> {
     let _ = std::fs::create_dir_all(&log_dir);
     let log = std::fs::OpenOptions::new().create(true).append(true).open(log_dir.join("regented.log")).map_err(|e| e.to_string())?;
     let err = log.try_clone().map_err(|e| e.to_string())?;
-    Command::new(self_exe())
+    // in an AppImage: `$APPIMAGE daemon run`, with the user's environment
+    paths::host_command(&mut Command::new(paths::self_exe()))
         .args(["daemon", "run"])
         .stdin(Stdio::null())
         .stdout(log)
@@ -329,7 +320,14 @@ fn run(raw: &[String]) -> Result<String, String> {
             call("settings.set", Value::Object(m), T_SHORT)
         }
         "open" | "app" => {
-            Command::new(self_exe()).arg("app").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().map_err(|e| format!("não consegui abrir o app: {e}"))?;
+            paths::host_command(&mut Command::new(paths::self_exe()))
+                .arg("app")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .process_group(0)
+                .spawn()
+                .map_err(|e| format!("não consegui abrir o app: {e}"))?;
             Ok("abrindo o Regente…".into())
         }
         "daemon" => match a.p(0).as_deref() {

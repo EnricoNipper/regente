@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# AppRun of the Regente AppImage (replaces the one linuxdeploy generates; see
+# packaging/build-appimage.sh).
+#
+# 1. Saves the user's environment once: REGENTE_HOST_ENV_SAVED lists the variable
+#    names and REGENTE_HOST_<NAME> keeps each original value (absent if it was not set).
+#    The Rust side (regente_core::paths::host_env) gives it back to child processes:
+#    the daemon, the terminals, git, gdbus and xdg-open.
+# 2. Window mode only: sources the linuxdeploy hooks (GTK plugin) and changes into
+#    $APPDIR/usr. The GTK plugin rewrites "/usr" to "././" inside libwebkit*, so WebKit
+#    looks for WebKitWebProcess, WebKitNetworkProcess and the injected bundle relative
+#    to the working directory. The CLI and the daemon keep the user's working directory
+#    (`regente flow run --task_dir .`) and need neither GTK nor the hooks.
+# 3. Runs usr/bin/regente under the name it was called by (`maestri` = CLI).
+
+APPDIR="$(dirname "$(readlink -f "$0")")"
+export APPDIR
+
+# ---- 1. the user's environment, saved once ----------------------------------------
+# A process started from inside Regente may inherit the mark (e.g. the daemon that the
+# CLI starts): then the saved values are put back first, so the hooks don't stack on
+# top of each other.
+
+# Variables this script and the hooks may change. The hooks are scanned for `export`
+# lines, so a newer GTK plugin is covered too. The runtime's own variables (APPDIR,
+# APPIMAGE, ARGV0, OWD) are left out: the Rust side always removes them.
+regente_env_names() {
+    local names="LD_LIBRARY_PATH PATH GDK_BACKEND" hook name out=""
+    for hook in "$APPDIR"/apprun-hooks/*.sh; do
+        [ -f "$hook" ] || continue
+        names="$names $(sed -n 's/^[[:space:]]*export[[:space:]][[:space:]]*\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$hook")"
+    done
+    for name in $names; do
+        case " APPDIR APPIMAGE ARGV0 OWD $out " in *" $name "*) continue ;; esac
+        out="$out $name"
+    done
+    echo $out
+}
+
+if [ -z "${REGENTE_HOST_ENV_SAVED+x}" ]; then
+    REGENTE_HOST_ENV_SAVED="$(regente_env_names)"
+    for name in $REGENTE_HOST_ENV_SAVED; do
+        if [ -n "${!name+x}" ]; then
+            export "REGENTE_HOST_$name=${!name}"
+        fi
+    done
+    export REGENTE_HOST_ENV_SAVED
+else
+    for name in $REGENTE_HOST_ENV_SAVED; do
+        saved="REGENTE_HOST_$name"
+        if [ -n "${!saved+x}" ]; then
+            export "$name=${!saved}"
+        else
+            unset "$name"
+        fi
+    done
+fi
+
+# ---- 2. which mode: the same rules as crates/regente/src/main.rs -------------------
+name=regente
+[ "${ARGV0##*/}" = maestri ] && name=maestri
+window=0
+if [ "$name" = regente ]; then
+    if [ "${1-}" = app ]; then
+        window=1
+    elif [ -z "${REGENTE_TERMINAL_ID+x}" ]; then
+        # no arguments, or only --maximized / --open=...
+        window=1
+        for arg in "$@"; do
+            case "$arg" in
+                --maximized | --open=*) ;;
+                *) window=0; break ;;
+            esac
+        done
+    fi
+fi
+
+# ---- 3. window: GTK hooks and the working directory WebKit needs -------------------
+if [ "$window" = 1 ]; then
+    for hook in "$APPDIR"/apprun-hooks/*.sh; do
+        [ -f "$hook" ] && . "$hook"
+    done
+    # the GTK plugin forces X11 (XWayland on Wayland); REGENTE_GDK_BACKEND=wayland
+    # brings the native backend back
+    [ -n "${REGENTE_GDK_BACKEND-}" ] && export GDK_BACKEND="$REGENTE_GDK_BACKEND"
+    cd "$APPDIR/usr" || exit 1
+fi
+
+exec -a "$name" "$APPDIR/usr/bin/regente" "$@"
