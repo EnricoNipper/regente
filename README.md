@@ -1,9 +1,11 @@
-# Regente
+# atelie
 
 Versão pessoal do Maestri para Linux: terminais com agentes de código em
 **Canvas**, **Mosaico** ou **Colmeia**, com áreas de foco, andares com worktree git,
 roles, fluxos fixos, portais (navegador) e uma CLI compatível com o `maestri`.
-Visual inspirado no iPhone, com a cápsula e o vidro colorido da Dynamic Island.
+Tema escuro de vidro, com fontes Outfit e JetBrains Mono embutidas, cartões de
+terminal que mostram o status de cada agente e o uso dos limites do Claude Code na
+barra lateral. O executável e a CLI ainda se chamam `regente`.
 
 ![Mosaico](docs/screenshots/01-mosaico.png)
 
